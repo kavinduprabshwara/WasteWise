@@ -101,6 +101,11 @@ void main() {
             'latitude': 6.053,
             'longitude': 80.221,
           }),
+          CollectionRequest('pinned02', {
+            ...requestData('scheduled'),
+            'latitude': 6.058,
+            'longitude': 80.225,
+          }),
           CollectionRequest('missing1', requestData('scheduled')),
           CollectionRequest('another1', {
             ...requestData('scheduled'),
@@ -122,14 +127,14 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('1 home pins · 2 awaiting pickup'), findsOneWidget);
+      expect(find.text('2 home pins · 3 awaiting pickup'), findsOneWidget);
       expect(
         find.textContaining('1 pickups have no saved pin'),
         findsOneWidget,
       );
       expect(find.textContaining('Live GPS'), findsOneWidget);
       final layer = tester.widget<MarkerLayer>(find.byType(MarkerLayer));
-      expect(layer.markers.length, 2);
+      expect(layer.markers.length, 3);
       expect(layer.markers.last.point.latitude, 6.05);
       gps.updates.add(at(6.055));
       await tester.pumpAndSettle();
@@ -142,7 +147,7 @@ void main() {
             .latitude,
         6.055,
       );
-      expect(find.text('Navigate stops 1–2'), findsOneWidget);
+      expect(find.text('Navigate stops 1–3'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
