@@ -9,3 +9,5 @@ Keep app changes within the agreed proposal scope unless the user expands it.
 For functional changes, run appropriate Flutter tests and static analysis.
 
 Commit verified development steps with clear messages. The user wants ongoing GitHub commit history. Never commit credentials, local tool caches or build output.
+
+Use short, simple English commit messages without long descriptions, as requested by the user.

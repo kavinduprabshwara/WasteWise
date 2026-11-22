@@ -53,3 +53,5 @@ flutter build apk --release
 The emulator tests use a demo project. Java 21 is required. The latest checks passed 39 Flutter tests and 23 Firestore security/workflow scenarios; deployed rules match the resident-only registration and coordinator-created staff flow.
 
 After adding plugins, run `flutter pub get` and rebuild. If a generated plugin registrant remains stale, use `flutter clean`, then `flutter pub get` and rebuild; do not manually edit generated registrants.
+
+Live browser checks also passed the four-role pickup/receipt/report workflow and a separate optional-photo persistence check. All temporary accounts/data were cleaned up; no browser page errors occurred.
