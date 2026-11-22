@@ -1,141 +1,125 @@
 # WasteWise
 
-A Flutter academic prototype for coordinating household recyclable pickups.
+A Flutter Android app and web dashboard for coordinating recyclable pickups.
 
 **Student:** S.T. Kavindu Prabashwara  
-**Registration number:** 2022ICTS28  
 **Course:** TICT3153 Software Engineering — ICT Expo 5.0  
-**Project folder:** `D:\NebulaBloom\wastewise`
+**Repository:** [WasteWise](https://github.com/kavinduprabshwara/WasteWise) (private)
 
-## App එක ගැන සරලව
+## සරල පැහැදිලි කිරීම
 
-WasteWise කියන්නේ නිවසේ වෙන් කරලා තියෙන plastic, paper සහ cardboard එකතු කරගෙන යන්න request එකක් යවන්නත්, පසුව එම request එකේ ප්‍රගතිය බලන්නත් සැලසුම් කරන app එකක්.
+WasteWise එකෙන් නිවසේ වෙන් කරලා තියෙන plastic, paper සහ cardboard එකතු කරන්න request එකක් යවන්න පුළුවන්. Coordinator කෙනෙක් ඒකට දිනයක් සහ collector කෙනෙක් පවරනවා. Collector pickup එක collected හෝ missed ලෙස සටහන් කරනවා. Recycling centre එකට ලැබුණාම staff කෙනෙක් ඇත්තටම මැනපු බර දාලා receipt එක සටහන් කරනවා. Resident කෙනාට මේ ප්‍රගතිය account එකෙන් බලන්න පුළුවන්.
 
-දැනට user කෙනෙකුට pickup request එකක් හදලා, ඒකේ විස්තර සහ status එක බලන්න පුළුවන්. Requests දැනට app එක ක්‍රියාත්මක වන session එක තුළ පමණක් තබාගන්නවා. Refresh හෝ restart කළාම ඒවා නැති වෙනවා. Firebase setup එක ආරම්භ කරලා තිබුණත් user login සහ cloud saving තවම සකස් කරලා නැහැ.
+This is an academic system for one operator, one recycling centre and a sample service area. Its software records real account/data changes in Firebase. Physical collections require an operating collection partner; the project does not claim that a service is already operating.
 
-## Purpose
+## Roles and features
 
-WasteWise is designed to make recyclable pickup coordination easier to follow: a resident submits a request, a coordinator schedules it, a collector records the pickup, and centre staff confirm the received materials and measured weight.
+| Role | Available workflow |
+| --- | --- |
+| Resident | Create an account, save a profile/address/location, submit requests, optionally attach a small photo, and follow dates/status/history. |
+| Coordinator | Search requests by area/resident/reference, plan area trips, assign collectors, confirm dates, reschedule missed pickups, manage worker roles and view summaries. Can also record centre receipts. |
+| Collector | View assigned trips and requests, open pickup locations in maps, and record collected or missed pickups with a reason. |
+| Centre staff | View collected/received pickups, record measured material weights once, and view receipt summaries. |
 
-This is an academic prototype for a sample service area with one operator and one collection centre. No real collection partner or operational pickup service is currently connected.
+Public registration creates Resident accounts only. The coordinator uses **Team → Add Staff** to create Collector or Centre staff accounts with their role already assigned. All roles use the same login screen.
 
-## Intended workflow
-
-1. **Resident:** Select plastic, paper and/or cardboard; enter an estimated number of bags or boxes, pickup address, preferred date and optional notes.
-2. **Coordinator:** Review the request, confirm a collection date and assign a collector.
-3. **Collector:** Record a completed or missed pickup. A missed pickup can be rescheduled.
-4. **Centre staff:** Confirm receipt and record the actual measured weight.
-5. **Resident:** Follow the request's progress.
-
-The planned main status journey is:
+## Collection workflow
 
 `Requested → Scheduled → Collected → Received`
 
-A preferred date is a request from the resident. It becomes a confirmed collection date only after coordinator scheduling is implemented and the coordinator confirms it.
+A missed pickup becomes **Missed** and remains open for coordinator rescheduling. A resident's preferred date is never a confirmed booking. Scheduling copies a real trip's date and assigned collector into the request. Receipt weights are measured kilograms; estimated bags/boxes are not treated as weights.
 
-## Work completed so far
+Changes are saved with an audit event. Request updates and their history events are atomic. Centre receipt and request completion are also atomic, preventing duplicate receipts and invalid status jumps.
 
-### Resident app
+## Opening the app and appearance
 
-- Flutter project with web and Android scaffolds.
-- English Material 3 interface with forest green, mint and warm off-white colours.
-- Responsive resident overview with material shortcuts and recent requests.
-- Bottom navigation on small screens and a navigation rail on wider screens.
-- Three-step pickup request form: materials and quantity, address and preferred date, optional notes.
-- Input validation: at least one material, 1–10 bags or boxes, a non-empty address, and a date from today to 90 days ahead.
-- Session request IDs such as `WW-0001`.
-- Newest-first request history, request details and a collection journey display.
-- Practice-mode notices explaining the current limits.
+An animated welcome screen opens before sign-in. **Get started** opens login, or restores the dashboard when the account is already signed in. **Settings → Dark mode** changes the whole app appearance and saves the choice on the device. Settings is available from both Welcome and the signed-in dashboard.
 
-### Firebase preparation and startup
+## Current development checkpoint
 
-- Added `firebase_core`, `firebase_auth` and `cloud_firestore` dependencies.
-- Created the Firebase project **WasteWise**, ID `wastewise-3607f`.
-- Completed Firebase CLI sign-in for development setup. This is separate from resident sign-in inside the app.
-- Registered a web app and generated `lib/firebase_options.dart` and `firebase.json` using FlutterFire.
-- Added Firebase initialization to web startup, with a loading screen, retry action and an option to continue in practice mode if initialization fails.
-- Other platforms currently open the resident practice app without Firebase initialization.
+- Firebase web and Android apps, email/password authentication and Firestore are configured.
+- Profiles, requests, area trips, assignments, missed/rescheduled pickups, centre receipts, summaries and coordinator-created staff accounts are implemented.
+- The Android app has been installed and opened on the connected phone. The user created the owner account there and coordinator access has been granted.
+- **39 Flutter tests** and **23 Firestore security/workflow scenarios** passed. Static analysis found no issues. Updated rules are deployed.
+- Animated Welcome, Get started/login and Dark mode persistence passed live browser checks with no page errors. The corrected release APK was installed on the connected phone.
+- Release APK and web builds pass. Live browser authentication and resident request persistence have been checked. The complete live browser sequence across all four roles and optional photo upload still needs its final verification; emulator workflow tests cover the transitions.
+- Guest practice mode remains an explicit, session-only exploration option. Signed-in accounts use Firebase.
 
-The configuration and initialization code are present. A successful live web startup still needs verification. Firebase initialization alone does not implement resident authentication or cloud storage.
+## Technology and data
 
-### Checks and supporting material
+- Flutter 3.41.7 / Dart 3.11.5, Material 3 and the existing green/mint theme.
+- Firebase Authentication for email/password accounts, session restoration and password reset.
+- Cloud Firestore for profiles, pickup requests, trips, immutable events and receipts.
+- `image_picker` for optional photos, `url_launcher` for map locations and `shared_preferences` for saved appearance.
+- Compact photos are limited to **200 KB** and stored inline in the request document. This implementation does not require a Cloud Storage bucket or service-account key in the app.
 
-- Automated tests exist for the resident request flow, validation, responsive layouts, session storage and Firebase startup success/retry/practice fallback.
-- The earlier resident milestone passed seven tests, static analysis and a release web build before the latest Firebase startup changes.
-- The latest Firebase startup changes still need a complete verification run; the earlier results do not validate those changes.
-- Proposal, concept poster and UI previews are available in `docs/`.
+Firestore collections:
 
-## Current behaviour and limits
+```text
+profiles/{uid}                         Account details and controlled role
+requests/{requestId}                   Request, assignment, dates, status and weights
+requests/{requestId}/events/{eventId}   Immutable workflow history
+trips/{tripId}                         Area, date and assigned collector
+receipts/{requestId}                   One measured receipt per pickup
+```
 
-| Area | Current state |
-| --- | --- |
-| Create and view pickup requests | Implemented in resident practice mode. |
-| Request storage | In memory for the current session; refresh or restart clears requests. |
-| Request IDs | Unique within the session; numbering restarts with a new session. |
-| Pickup status | New requests stay `Requested`; staff cannot change statuses yet. |
-| Preferred date | A preference, not a confirmed booking. |
-| Firebase web setup | Generated configuration and startup code are present; live startup verification is pending. |
-| Resident registration and login | Not implemented. |
-| Cloud saving and account profiles | Not implemented. |
-| Coordinator, collector and centre screens | Not implemented. |
-| Real collector contact | No real collector is contacted. |
-
-Do not use this prototype to arrange an actual collection. Use sample details when demonstrating it.
-
-## Technology
-
-| Component | Current choice |
-| --- | --- |
-| App framework | Flutter / Dart |
-| UI | Material 3 |
-| State and request storage | `ChangeNotifier` with an in-memory `PickupStore` |
-| First Firebase target | Chrome web |
-| Firebase core | Dependency and startup integration added |
-| Firebase Authentication | Dependency added; resident login is planned |
-| Cloud Firestore | Dependency added; persistent storage is planned |
-| Automated checks | `flutter_test` and Flutter/Dart static analysis |
-
-The project was developed with Flutter 3.41.7 and Dart 3.11.5. The Dart SDK constraint in `pubspec.yaml` is `^3.11.5`.
+Residents can access their own records. Collectors can access assigned requests. Centre staff can access pickups awaiting receipt or already received. Coordinators manage the operator workflow. Rules reject self-promotion, forged owners/statuses, invalid weights and missing audit/receipt records.
 
 ## Run locally
 
-Open the project folder in VS Code or Android Studio. With Flutter installed and available on your PATH, run:
+Open `D:\NebulaBloom\wastewise` in VS Code or Android Studio, then:
 
 ```powershell
-Set-Location 'D:\NebulaBloom\wastewise'
 flutter pub get
 flutter run -d chrome
 ```
 
-Web startup attempts Firebase initialization using the generated web configuration. If initialization reports an error, use **Try again** or **Continue in practice mode**.
-
-For Android, start an emulator or connect a device with USB debugging enabled:
+For Android, enable USB debugging, connect the phone and allow the debugging prompt:
 
 ```powershell
 flutter devices
 flutter run -d <device-id>
 ```
 
-Replace `<device-id>` with the ID shown by `flutter devices`. Android currently uses the resident practice app; Android Firebase configuration is a later step.
+For an installable release APK:
 
-## Demo in a minute
+```powershell
+flutter build apk --release
+```
 
-1. Open **Overview** and press **Request pickup**, or select a material shortcut.
-2. Choose the materials and estimated number of bags or boxes.
-3. Enter a sample address and choose a preferred date.
-4. Add an optional note and press **Send pickup request**.
-5. Open **View request** to show its details and `Requested` status.
-6. Open **My pickups** to show the request history for the current session.
+The academic Android build currently uses the template's debug signing configuration. A separately managed production signing key is needed before a store release.
 
-Explain that the preferred date needs coordinator confirmation and the later collection stages are pending.
+The project uses Kotlin 2.4.21 with Gradle 8.14 and AGP 8.11.1 for compatibility with the Firebase Android libraries. Kotlin incremental compilation is disabled because plugin sources are cached on C: while this project is on D:.
 
-**සිංහලෙන් කෙටියෙන් ඉදිරිපත් කරන්න:**
+## Account and staff setup
 
-> “WasteWise එකෙන් නිවසේ තියෙන ප්‍රතිචක්‍රීකරණය කළ හැකි ද්‍රව්‍ය එකතු කරන්න request එකක් යවන්න පුළුවන්. දැනට මම හදලා තියෙන්නේ request එක දාන සහ ඒකේ විස්තර බලන කොටස. ඊළඟට login, data save කිරීම සහ staff workflow එක එකතු කරනවා.”
+1. Public users create Resident accounts in the app and finish their profiles.
+2. The agreed initial coordinator email is `nebulabloom2k25@gmail.com`.
+3. A trusted Firebase project administrator runs the initial setup tool after that profile exists:
 
-## Check the implementation
+```powershell
+node tools/set_coordinator.cjs nebulabloom2k25@gmail.com
+```
 
-Run these after functional changes:
+The setup tool uses the developer's Firebase CLI sign-in. Local CLI tools are installed under ignored `work/tooling/firebase/`. On a fresh checkout, install `firebase-tools` there or provide its library directory through `FIREBASE_TOOLS_LIB`. No administrator token or password is stored in source.
+
+4. The coordinator opens **Team → Add Staff**, enters the staff name, email and phone, selects Collector or Centre staff, and creates the account. The temporary password is shown once for the coordinator to share privately; passwords are not saved in Firestore.
+5. Staff sign in through the same login screen. Their assigned dashboard opens automatically. Staff can use **Forgot password** to choose their own password through their email account. The existing Team role editor is available for trusted role corrections.
+
+After a role change, the account's dashboard updates automatically. Each account has separate navigation/data access; previous account screens are removed on sign-out or account changes.
+
+## Demonstration
+
+1. As a resident, create a pickup request using the saved address. Show that its preferred date is unconfirmed.
+2. As coordinator, create an area trip with a collector and date, then schedule the request onto it.
+3. As collector, open the assigned pickup. Demonstrate a missed pickup with a reason, followed by coordinator rescheduling.
+4. Mark the rescheduled pickup collected.
+5. As centre staff or coordinator, record actual kilograms for the requested materials.
+6. Show the resident's **Received** status, collection history and the measured-weight summary report.
+
+Reports can be filtered by receipt month and copied as CSV for a spreadsheet. Unreceived pickups are excluded from weight totals.
+
+## Verification
 
 ```powershell
 flutter analyze
@@ -143,56 +127,50 @@ flutter test
 flutter build web
 ```
 
-Tests are in `test/`. Firebase startup tests use controlled initialization results; they do not prove that a live Firebase account, Authentication provider or Firestore rules are working. Live authentication and persistent storage will need their own checks when implemented.
+Firestore rules tests require Node.js, Firebase CLI and Java 21. These tests use a `demo-` project and do not modify the live database:
 
-## Project structure
-
-```text
-lib/
-  main.dart                         App entry point; web Firebase initialization
-  firebase_options.dart             Generated Firebase web configuration
-  firebase_startup.dart             Startup loading, retry and practice fallback
-  app.dart                          Resident app and responsive navigation
-  theme.dart                        Colours and Material theme
-  models/pickup_request.dart         Materials, statuses and request model
-  data/pickup_store.dart             Session storage and input validation
-  screens/
-    home_screen.dart                Resident overview
-    request_pickup_screen.dart       Three-step request form
-    pickups_screen.dart              Request history
-    pickup_detail_screen.dart        Request details and collection journey
-  widgets/common.dart               Shared interface components
-
-test/
-  resident_flow_test.dart            Resident flow and responsive layout tests
-  pickup_store_test.dart             Storage and validation tests
-  firebase_startup_test.dart         Startup success, retry and fallback tests
-
-docs/
-  FIREBASE_SETUP.md                 Incremental Firebase setup guide
-  ...                              Proposal, poster and UI previews
-
-PROJECT_CONTEXT.md                  Development context and handover notes
-AGENTS.md                           Project development instructions
-firebase.json                       FlutterFire configuration metadata
+```powershell
+npm --prefix test/firestore ci
+firebase emulators:exec --only firestore --project demo-wastewise "node test/firestore/rules.test.cjs"
 ```
 
-Local Firebase/FlutterFire setup tools are under `work/`, which is ignored by version control. They are development tools, not part of the app delivered to residents.
+The tests check role access, owner-filtered queries, attempted privilege escalation, invalid requests, collector assignments, complete/missed/rescheduled workflows, atomic audit history, valid measured weights and duplicate receipt prevention.
 
-## Next development steps
+## Code map
 
-1. Verify Firebase web startup and rerun tests, analysis and a web build.
-2. Add resident email/password registration, sign-in and sign-out.
-3. Add resident profiles and persistent pickup requests with access rules so each resident can access their own data.
-4. Add coordinator scheduling and collector assignment.
-5. Add collector completion, missed pickups and rescheduling.
-6. Add centre receipts, measured weights and summaries; optional photos and map locations can follow within the proposal scope.
-7. Complete usability evaluation, final testing, SRS, diagrams and Expo presentation material.
+```text
+lib/main.dart                          Platform Firebase startup
+lib/preferences.dart                   Saved appearance and preference scope
+lib/screens/welcome_screen.dart        Animated welcome and Get started
+lib/screens/settings_screen.dart       Dark mode and profile settings
+lib/firebase_options*.dart             FlutterFire-generated client configuration
+lib/services/resident_auth.dart        Authentication adapter and safe errors
+lib/resident_access.dart               Sign-in/guest gate and account isolation
+lib/connected_app.dart                 Profile gate and role changes
+lib/models/collection.dart             Connected workflow models and validation
+lib/data/collection_repository.dart    Firestore streams and atomic writes
+lib/screens/connected_home.dart        Role dashboards, trips, team and summaries
+lib/screens/cloud_request_screen.dart  Persistent resident request form
+lib/screens/profile_editor.dart        Saved account/address/location details
+lib/screens/collection_detail_screen.dart
+lib/screens/workflow_dialogs.dart      Staff scheduling, pickup and receipt actions
+lib/widgets/                          Shared visual components
+test/                                 Flutter and Firestore rules tests
+tools/set_coordinator.cjs              Trusted initial coordinator setup
+firestore.rules                       Server-enforced access and workflow rules
+```
 
-Payments, live GPS tracking, automatic route optimisation, AI classification and sensor hardware are outside the initial scope.
+The earlier `app.dart`, `PickupStore` and resident screens support explicit guest practice only. They do not provide connected account storage.
 
-## Related files
+## Scope boundaries and reference files
 
-- [Project context](PROJECT_CONTEXT.md)
-- [Firebase setup guide](docs/FIREBASE_SETUP.md) — read alongside the current status above; its setup checkpoints may be updated as work progresses.
-- [Submitted project proposal](docs/WasteWise_Project_Proposal2022ICTS28.pdf)
+Payments, live vehicle tracking, automatic route optimisation, AI classification and sensor hardware are outside this project. Area trips are manually grouped by the coordinator. Location input stores coordinates; maps open externally.
+
+- [Project handover and current work](PROJECT_CONTEXT.md)
+- [Firebase setup details](docs/FIREBASE_SETUP.md)
+- [Submitted proposal](docs/WasteWise_Project_Proposal2022ICTS28.pdf)
+- [Kotlin/Gradle compatibility](https://kotlinlang.org/docs/gradle-configure-project.html)
+
+## Development history
+
+Use clear commits after verified development steps, and push them to the private **WasteWise** repository. Credentials, local tools, dependency caches and build output stay excluded from Git. APKs and private test screenshots are not source commits. Anonymous welcome previews are included in docs. Keep commit messages short and in simple English, such as `Add welcome and dark mode`.
