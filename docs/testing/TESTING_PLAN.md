@@ -105,3 +105,5 @@ The user asked for automatic collector/date assignment on the free Firebase plan
 - Map UI tests used simulated GPS and local placeholder tiles. The multiple-home test verifies two valid home pins plus the changing GPS marker, a missing-pin record and exclusion of another collector’s request. Navigation grouping retains all11 stops.
 - Fresh web/release APK builds passed; Android1.0.0+3 installed/opened on the connected phone. Receipt mobile layout visually inspected.
 - Real moving-phone GPS, Google Maps road navigation and representative-user sessions require human observation. The observation sheet above remains unfilled; no participant feedback is claimed.
+
+Native user check: the owner confirmed that Use my current location places the pin near the correct location. The screenshot displayed approximate GPS accuracy around330m, so the home entrance should still be checked manually. Continuous outdoor movement/navigation and representative-user sessions remain unverified. User also reported sparse road labels and is deciding whether to configure embedded Google Maps; no map provider/billing change has occurred.
