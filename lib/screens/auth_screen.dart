@@ -117,7 +117,7 @@ class _AuthScreenState extends State<AuthScreen> {
                 Text(
                   _register
                       ? 'Create your WasteWise resident account.'
-                      : 'Sign in to your WasteWise resident account.',
+                      : 'Sign in to your WasteWise account.',
                   style: TextStyle(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                     height: 1.5,
