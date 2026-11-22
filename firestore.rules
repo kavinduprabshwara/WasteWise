@@ -1,0 +1,133 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function profile() { return get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data; }
+    function role(value) { return signedIn() && profile().role == value; }
+    function coordinator() { return role('coordinator'); }
+    function location(d) {
+      return (d.latitude == null && d.longitude == null) ||
+        (d.latitude is number && d.longitude is number && d.latitude >= -90 && d.latitude <= 90 && d.longitude >= -180 && d.longitude <= 180);
+    }
+    function validProfile(d) {
+      return d.keys().hasAll(['name','email','phone','address','area','latitude','longitude','role','createdAt','updatedAt']) &&
+        d.keys().hasOnly(['name','email','phone','address','area','latitude','longitude','role','createdAt','updatedAt']) &&
+        d.name is string && d.name.size() >= 2 && d.name.size() <= 80 &&
+        d.email is string && d.email.size() <= 254 &&
+        d.phone is string && d.phone.matches('^[+0-9 ()-]{7,20}$') &&
+        d.address is string && d.address.size() > 0 && d.address.size() <= 300 &&
+        d.area is string && d.area.size() > 0 && d.area.size() <= 60 &&
+        location(d) && d.role in ['resident','coordinator','collector','centre'] && d.createdAt is timestamp && d.updatedAt == request.time;
+    }
+    match /profiles/{uid} {
+      allow get: if signedIn() && (uid == request.auth.uid || coordinator());
+      allow list: if coordinator();
+      allow create: if signedIn() && uid == request.auth.uid && validProfile(request.resource.data) &&
+        request.resource.data.email == request.auth.token.email && request.resource.data.role == 'resident' && request.resource.data.createdAt == request.time;
+      allow update: if signedIn() && validProfile(request.resource.data) && (
+        (uid == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','phone','address','area','latitude','longitude','updatedAt'])) ||
+        (coordinator() && uid != request.auth.uid && resource.data.role != 'coordinator' &&
+          request.resource.data.role in ['resident','collector','centre'] && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role','updatedAt']))
+      );
+      allow delete: if false;
+    }
+    function canRead(d) {
+      return signedIn() && (coordinator() ||
+        (role('resident') && d.residentId == request.auth.uid) ||
+        (role('collector') && d.collectorId == request.auth.uid) ||
+        (role('centre') && d.status in ['collected','received']));
+    }
+    function weights(d) {
+      return d.weights is map && d.weights.keys().hasAll(['plastic','paper','cardboard']) && d.weights.keys().hasOnly(['plastic','paper','cardboard']) &&
+        d.weights.plastic is number && d.weights.plastic >= 0 && d.weights.plastic <= 10000 &&
+        d.weights.paper is number && d.weights.paper >= 0 && d.weights.paper <= 10000 &&
+        d.weights.cardboard is number && d.weights.cardboard >= 0 && d.weights.cardboard <= 10000 &&
+        ('plastic' in d.materials || d.weights.plastic == 0) &&
+        ('paper' in d.materials || d.weights.paper == 0) &&
+        ('cardboard' in d.materials || d.weights.cardboard == 0);
+    }
+    function audit(id,d) {
+      let event=getAfter(/databases/$(database)/documents/requests/$(id)/events/$(d.lastEventId)).data;
+      return d.lastEventId is string && event.actorId == request.auth.uid && event.status == d.status && event.at == request.time;
+    }
+    function validRequest(d) {
+      return d.keys().hasAll(['residentId','residentName','phone','address','area','latitude','longitude','materials','bags','preferredDate','notes','photo','status','confirmedDate','collectorId','collectorName','tripId','missedReason','collectedAt','receivedAt','weights','createdAt','updatedAt','lastEventId']) &&
+        d.keys().hasOnly(['residentId','residentName','phone','address','area','latitude','longitude','materials','bags','preferredDate','notes','photo','status','confirmedDate','collectorId','collectorName','tripId','missedReason','collectedAt','receivedAt','weights','createdAt','updatedAt','lastEventId']) &&
+        d.address is string && d.address.size()>0 && d.address.size()<=300 &&
+        d.area is string && d.area.size()>0 && d.area.size()<=60 && location(d) &&
+        d.materials is list && d.materials.size()>0 && d.materials.size()<=3 &&
+        d.materials.toSet().size()==d.materials.size() && d.materials.hasOnly(['plastic','paper','cardboard']) &&
+        d.bags is int && d.bags>=1 && d.bags<=10 && d.preferredDate is timestamp &&
+        d.notes is string && d.notes.size()<=250 && d.photo is string && d.photo.size()<=280000 &&
+        d.missedReason is string && d.missedReason.size()<=250 &&
+        d.status in ['requested','scheduled','collected','missed','received'] && weights(d) && d.updatedAt == request.time;
+    }
+    function schedule(d) {
+      let trip=get(/databases/$(database)/documents/trips/$(d.tripId)).data;
+      return coordinator() && resource.data.status in ['requested','missed','scheduled'] && d.status=='scheduled' &&
+        d.diff(resource.data).affectedKeys().hasOnly(['status','tripId','collectorId','collectorName','confirmedDate','missedReason','updatedAt','lastEventId']) &&
+        d.confirmedDate==trip.date && d.collectorId==trip.collectorId && d.collectorName==trip.collectorName && d.area==trip.area && d.missedReason=='' &&
+        d.confirmedDate>=request.time-duration.value(1,'d') && d.confirmedDate<=request.time+duration.value(91,'d') &&
+        get(/databases/$(database)/documents/profiles/$(d.collectorId)).data.role=='collector';
+    }
+    function collect(d) {
+      return role('collector') && resource.data.status=='scheduled' && resource.data.collectorId==request.auth.uid &&
+        d.diff(resource.data).affectedKeys().hasOnly(['status','collectedAt','missedReason','updatedAt','lastEventId']) &&
+        ((d.status=='collected' && d.collectedAt==request.time && d.missedReason=='') ||
+          (d.status=='missed' && d.collectedAt==null && d.missedReason.size()>0));
+    }
+    function receive(id,d) {
+      let receipt=getAfter(/databases/$(database)/documents/receipts/$(id)).data;
+      return (coordinator() || role('centre')) && resource.data.status=='collected' && d.status=='received' &&
+        d.diff(resource.data).affectedKeys().hasOnly(['status','weights','receivedAt','updatedAt','lastEventId']) &&
+        d.receivedAt==request.time && d.weights.plastic+d.weights.paper+d.weights.cardboard>0 &&
+        receipt.requestId==id && receipt.receivedBy==request.auth.uid && receipt.weights==d.weights && receipt.receivedAt==request.time;
+    }
+    match /requests/{id} {
+      allow read: if canRead(resource.data);
+      allow create: if role('resident') && validRequest(request.resource.data) && audit(id,request.resource.data) &&
+        request.resource.data.residentId==request.auth.uid && request.resource.data.residentName==profile().name && request.resource.data.phone==profile().phone &&
+        request.resource.data.status=='requested' && request.resource.data.createdAt==request.time &&
+        request.resource.data.preferredDate>=request.time-duration.value(1,'d') && request.resource.data.preferredDate<=request.time+duration.value(91,'d') &&
+        request.resource.data.confirmedDate==null && request.resource.data.collectorId==null && request.resource.data.collectorName==null && request.resource.data.tripId==null &&
+        request.resource.data.collectedAt==null && request.resource.data.receivedAt==null && request.resource.data.missedReason=='' &&
+        request.resource.data.weights.plastic+request.resource.data.weights.paper+request.resource.data.weights.cardboard==0;
+      allow update: if signedIn() && validRequest(request.resource.data) && audit(id,request.resource.data) &&
+        (schedule(request.resource.data) || collect(request.resource.data) || receive(id,request.resource.data));
+      allow delete: if false;
+      match /events/{eventId} {
+        allow read: if canRead(get(/databases/$(database)/documents/requests/$(id)).data);
+        allow create: if signedIn() && request.resource.data.keys().hasOnly(['actorId','actorName','role','status','note','at']) &&
+          request.resource.data.actorId==request.auth.uid && request.resource.data.actorName==profile().name && request.resource.data.role==profile().role &&
+          request.resource.data.at==request.time && request.resource.data.note is string && request.resource.data.note.size()<=300 &&
+          getAfter(/databases/$(database)/documents/requests/$(id)).data.lastEventId==eventId &&
+          getAfter(/databases/$(database)/documents/requests/$(id)).data.status==request.resource.data.status &&
+          getAfter(/databases/$(database)/documents/requests/$(id)).data.updatedAt==request.time;
+        allow update,delete: if false;
+      }
+    }
+    match /trips/{id} {
+      allow read: if coordinator() || (role('collector') && resource.data.collectorId==request.auth.uid);
+      allow create: if coordinator() && request.resource.data.keys().hasAll(['name','area','date','collectorId','collectorName','createdBy','createdAt']) &&
+        request.resource.data.keys().hasOnly(['name','area','date','collectorId','collectorName','createdBy','createdAt']) &&
+        request.resource.data.name is string && request.resource.data.name.size()>0 && request.resource.data.name.size()<=80 &&
+        request.resource.data.area is string && request.resource.data.area.size()>0 && request.resource.data.area.size()<=60 &&
+        request.resource.data.date is timestamp && request.resource.data.date>=request.time-duration.value(1,'d') && request.resource.data.date<=request.time+duration.value(91,'d') &&
+        request.resource.data.createdBy==request.auth.uid && request.resource.data.createdAt==request.time &&
+        get(/databases/$(database)/documents/profiles/$(request.resource.data.collectorId)).data.role=='collector' &&
+        request.resource.data.collectorName==get(/databases/$(database)/documents/profiles/$(request.resource.data.collectorId)).data.name;
+      allow update,delete: if false;
+    }
+    match /receipts/{id} {
+      allow read: if coordinator() || role('centre') || (role('resident') && resource.data.residentId==request.auth.uid);
+      allow create: if (coordinator() || role('centre')) && request.resource.data.keys().hasOnly(['requestId','residentId','area','weights','receivedBy','receivedAt']) &&
+        request.resource.data.requestId==id && request.resource.data.receivedBy==request.auth.uid && request.resource.data.receivedAt==request.time &&
+        get(/databases/$(database)/documents/requests/$(id)).data.status=='collected' &&
+        getAfter(/databases/$(database)/documents/requests/$(id)).data.status=='received' &&
+        request.resource.data.residentId==getAfter(/databases/$(database)/documents/requests/$(id)).data.residentId &&
+        request.resource.data.area==getAfter(/databases/$(database)/documents/requests/$(id)).data.area &&
+        request.resource.data.weights==getAfter(/databases/$(database)/documents/requests/$(id)).data.weights;
+      allow update,delete: if false;
+    }
+  }
+}

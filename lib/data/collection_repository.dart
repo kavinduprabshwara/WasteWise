@@ -1,0 +1,297 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import '../models/collection.dart';
+import '../services/resident_auth.dart';
+
+class CollectionRepository {
+  CollectionRepository({required this.account, FirebaseFirestore? firestore})
+    : db = firestore ?? FirebaseFirestore.instance;
+  final ResidentAccount account;
+  final FirebaseFirestore db;
+  CollectionReference<Map<String, dynamic>> get profiles =>
+      db.collection('profiles');
+  CollectionReference<Map<String, dynamic>> get requests =>
+      db.collection('requests');
+  CollectionReference<Map<String, dynamic>> get trips => db.collection('trips');
+
+  Stream<UserProfile?> watchProfile() => profiles
+      .doc(account.id)
+      .snapshots()
+      .map((doc) => doc.exists ? UserProfile(doc.id, doc.data()!) : null);
+
+  Future<void> saveProfile(
+    Map<String, dynamic> fields, {
+    required bool create,
+  }) async {
+    final clean = {...fields, 'updatedAt': FieldValue.serverTimestamp()};
+    if (create) {
+      await profiles.doc(account.id).set({
+        ...clean,
+        'email': account.email,
+        'role': 'resident',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    } else {
+      await profiles.doc(account.id).update(clean);
+    }
+  }
+
+  Stream<List<UserProfile>> watchPeople() => profiles.snapshots().map(
+    (s) =>
+        s.docs.map((d) => UserProfile(d.id, d.data())).toList()
+          ..sort((a, b) => a.name.compareTo(b.name)),
+  );
+
+  Stream<List<CollectionRequest>> watchRequests(UserProfile user) {
+    Query<Map<String, dynamic>> query = requests;
+    switch (user.role) {
+      case UserRole.resident:
+        query = query.where('residentId', isEqualTo: user.id);
+      case UserRole.collector:
+        query = query.where('collectorId', isEqualTo: user.id);
+      case UserRole.centre:
+        query = query.where('status', whereIn: ['collected', 'received']);
+      case UserRole.coordinator:
+        break;
+    }
+    return query.snapshots().map(
+      (s) =>
+          s.docs.map((d) => CollectionRequest(d.id, d.data())).toList()..sort(
+            (a, b) => (b.createdAt ?? DateTime(2000)).compareTo(
+              a.createdAt ?? DateTime(2000),
+            ),
+          ),
+    );
+  }
+
+  Stream<CollectionRequest?> watchRequest(String id) => requests
+      .doc(id)
+      .snapshots()
+      .map((s) => s.exists ? CollectionRequest(s.id, s.data()!) : null);
+  Stream<List<PickupTrip>> watchTrips(UserProfile user) {
+    Query<Map<String, dynamic>> query = trips;
+    if (user.role == UserRole.collector) {
+      query = query.where('collectorId', isEqualTo: user.id);
+    }
+    return query.snapshots().map(
+      (s) =>
+          s.docs.map((d) => PickupTrip(d.id, d.data())).toList()
+            ..sort((a, b) => b.date.compareTo(a.date)),
+    );
+  }
+
+  Stream<List<Map<String, dynamic>>> watchEvents(String id) => requests
+      .doc(id)
+      .collection('events')
+      .orderBy('at')
+      .snapshots()
+      .map((s) => s.docs.map((d) => d.data()).toList());
+
+  Map<String, dynamic> _event(UserProfile actor, String status, String note) =>
+      {
+        'actorId': actor.id,
+        'actorName': actor.name,
+        'role': actor.role.name,
+        'status': status,
+        'note': note,
+        'at': FieldValue.serverTimestamp(),
+      };
+
+  Future<String> createRequest(
+    UserProfile user,
+    Map<String, dynamic> data,
+  ) async {
+    validateRequestInput(data);
+    final request = requests.doc();
+    final event = request.collection('events').doc();
+    final batch = db.batch();
+    batch.set(request, {
+      ...data,
+      'residentId': user.id,
+      'residentName': user.name,
+      'phone': user.phone,
+      'status': 'requested',
+      'confirmedDate': null,
+      'collectorId': null,
+      'collectorName': null,
+      'tripId': null,
+      'missedReason': '',
+      'collectedAt': null,
+      'receivedAt': null,
+      'weights': {'plastic': 0.0, 'paper': 0.0, 'cardboard': 0.0},
+      'createdAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+      'lastEventId': event.id,
+    });
+    batch.set(event, _event(user, 'requested', 'Pickup request submitted.'));
+    await batch.commit();
+    return request.id;
+  }
+
+  Future<void> createTrip({
+    required UserProfile coordinator,
+    required UserProfile collector,
+    required String name,
+    required String area,
+    required DateTime date,
+  }) async {
+    if (collector.role != UserRole.collector) {
+      throw const WorkflowFailure('Choose an active collector account.');
+    }
+    await trips.add({
+      'name': name.trim(),
+      'area': area.trim().toLowerCase(),
+      'date': Timestamp.fromDate(date),
+      'collectorId': collector.id,
+      'collectorName': collector.name,
+      'createdBy': coordinator.id,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  Future<void> schedule(
+    UserProfile actor,
+    String requestId,
+    PickupTrip trip,
+  ) async {
+    final ref = requests.doc(requestId);
+    final event = ref.collection('events').doc();
+    await db.runTransaction((transaction) async {
+      final request = await transaction.get(ref);
+      final currentTrip = await transaction.get(trips.doc(trip.id));
+      if (!request.exists || !currentTrip.exists) {
+        throw const WorkflowFailure(
+          'The request or trip is no longer available.',
+        );
+      }
+      final data = request.data()!;
+      final selected = PickupTrip(currentTrip.id, currentTrip.data()!);
+      if (!['requested', 'missed', 'scheduled'].contains(data['status'])) {
+        throw const WorkflowFailure('Only open requests can be scheduled.');
+      }
+      if (data['area'] != selected.area) {
+        throw const WorkflowFailure(
+          'Choose a trip in the same area as this request.',
+        );
+      }
+      transaction.update(ref, {
+        'status': 'scheduled',
+        'tripId': selected.id,
+        'collectorId': selected.collectorId,
+        'collectorName': selected.collectorName,
+        'confirmedDate': Timestamp.fromDate(selected.date),
+        'missedReason': '',
+        'updatedAt': FieldValue.serverTimestamp(),
+        'lastEventId': event.id,
+      });
+      transaction.set(
+        event,
+        _event(
+          actor,
+          'scheduled',
+          'Assigned to ${selected.name} with ${selected.collectorName}.',
+        ),
+      );
+    });
+  }
+
+  Future<void> recordPickup(
+    UserProfile actor,
+    String requestId, {
+    required bool collected,
+    String reason = '',
+  }) async {
+    if (!collected && reason.trim().isEmpty) {
+      throw const WorkflowFailure('Enter a reason for the missed pickup.');
+    }
+    final ref = requests.doc(requestId);
+    final event = ref.collection('events').doc();
+    await db.runTransaction((transaction) async {
+      final request = await transaction.get(ref);
+      final data = request.data();
+      if (data == null ||
+          data['status'] != 'scheduled' ||
+          data['collectorId'] != actor.id) {
+        throw const WorkflowFailure(
+          'This pickup is no longer scheduled for your account. Refresh and try again.',
+        );
+      }
+      final status = collected ? 'collected' : 'missed';
+      transaction.update(ref, {
+        'status': status,
+        'missedReason': collected ? '' : reason.trim(),
+        'collectedAt': collected ? FieldValue.serverTimestamp() : null,
+        'updatedAt': FieldValue.serverTimestamp(),
+        'lastEventId': event.id,
+      });
+      transaction.set(
+        event,
+        _event(
+          actor,
+          status,
+          collected ? 'Recyclables collected.' : reason.trim(),
+        ),
+      );
+    });
+  }
+
+  Future<void> receive(
+    UserProfile actor,
+    String requestId,
+    Map<String, double> weights,
+  ) async {
+    if (weights.values.any((w) => !w.isFinite || w < 0 || w > 10000) ||
+        weights.values.fold(0.0, (a, b) => a + b) <= 0) {
+      throw const WorkflowFailure(
+        'Enter a positive measured weight. Each material must be between 0 and 10,000 kg.',
+      );
+    }
+    final ref = requests.doc(requestId);
+    final receipt = db.collection('receipts').doc(requestId);
+    final event = ref.collection('events').doc();
+    await db.runTransaction((transaction) async {
+      final request = await transaction.get(ref);
+      final previousReceipt = await transaction.get(receipt);
+      final data = request.data();
+      if (data == null ||
+          data['status'] != 'collected' ||
+          previousReceipt.exists) {
+        throw const WorkflowFailure(
+          'This request is not awaiting receipt, or it was already received.',
+        );
+      }
+      final materials = List<String>.from(data['materials']);
+      if (weights.entries.any((e) => !materials.contains(e.key) && e.value > 0)) {
+        throw const WorkflowFailure(
+          'Record weights only for the requested materials.',
+        );
+      }
+      transaction.update(ref, {
+        'status': 'received',
+        'weights': weights,
+        'receivedAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+        'lastEventId': event.id,
+      });
+      transaction.set(receipt, {
+        'requestId': requestId,
+        'residentId': data['residentId'],
+        'area': data['area'],
+        'weights': weights,
+        'receivedBy': actor.id,
+        'receivedAt': FieldValue.serverTimestamp(),
+      });
+      transaction.set(
+        event,
+        _event(
+          actor,
+          'received',
+          'Centre receipt recorded: ${weights.values.fold(0.0, (a, b) => a + b).toStringAsFixed(2)} kg.',
+        ),
+      );
+    });
+  }
+
+  Future<void> changeRole(UserProfile user, UserRole role) => profiles
+      .doc(user.id)
+      .update({'role': role.name, 'updatedAt': FieldValue.serverTimestamp()});
+}
