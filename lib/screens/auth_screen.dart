@@ -22,6 +22,7 @@ class _AuthScreenState extends State<AuthScreen> {
   bool _busy = false;
   bool _hidePassword = true;
   String? _error;
+  String? _notice;
 
   @override
   void dispose() {
@@ -50,6 +51,41 @@ class _AuthScreenState extends State<AuthScreen> {
     } catch (_) {
       if (mounted) {
         setState(() => _error = 'Unable to sign in. Please try again.');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _resetPassword() async {
+    if (_busy) return;
+    final email = _email.text.trim();
+    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
+      setState(() => _error = 'Enter your email address first.');
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _busy = true;
+      _error = null;
+      _notice = null;
+    });
+    try {
+      await widget.auth.resetPassword(email);
+      if (mounted) {
+        setState(
+          () => _notice =
+              'If this address can receive account emails, check your inbox for password reset instructions.',
+        );
+      }
+    } on AuthFailure catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () =>
+              _error = 'Unable to request a password reset. Please try again.',
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -180,6 +216,22 @@ class _AuthScreenState extends State<AuthScreen> {
                               onFieldSubmitted: (_) => _submit(),
                             ),
                           ],
+                          if (!_register)
+                            TextButton(
+                              onPressed: _busy ? null : _resetPassword,
+                              child: const Text('Forgot password?'),
+                            ),
+                          if (_notice != null)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 12),
+                              child: Text(
+                                _notice!,
+                                style: const TextStyle(
+                                  color: Palette.forest,
+                                  height: 1.5,
+                                ),
+                              ),
+                            ),
                           if (_error != null) ...[
                             const SizedBox(height: 16),
                             Semantics(
@@ -237,7 +289,7 @@ class _AuthScreenState extends State<AuthScreen> {
                 ),
                 const SizedBox(height: 20),
                 const Text(
-                  'Academic prototype: accounts are available on web. Pickup requests are still practice only and reset when you leave or restart. Cloud saving is coming next.',
+                  'Request a pickup, follow its confirmed schedule and keep a record of recycling. Staff accounts receive access from the coordinator.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: Palette.muted,

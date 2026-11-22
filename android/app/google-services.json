@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "824913951773",
+    "project_id": "wastewise-3607f",
+    "storage_bucket": "wastewise-3607f.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:824913951773:android:7e83dbd493f1da8501daf4",
+        "android_client_info": {
+          "package_name": "lk.wastewise.wastewise"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDEFL8_7HnCU8DfseohwGHgJJ_Yu3itgoY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

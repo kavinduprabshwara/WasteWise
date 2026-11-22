@@ -12,6 +12,7 @@ abstract class ResidentAuth {
   Future<void> signIn(String email, String password);
   Future<void> register(String email, String password);
   Future<void> signOut();
+  Future<void> resetPassword(String email);
 }
 
 class AuthFailure implements Exception {
@@ -77,6 +78,15 @@ class FirebaseResidentAuth implements ResidentAuth {
       email: email.trim(),
       password: password,
     );
+  });
+
+  @override
+  Future<void> resetPassword(String email) => _perform(() async {
+    try {
+      await _auth.sendPasswordResetEmail(email: email.trim());
+    } on FirebaseAuthException catch (error) {
+      if (error.code != 'user-not-found') rethrow;
+    }
   });
 
   @override

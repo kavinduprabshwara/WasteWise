@@ -15,7 +15,8 @@ class CollectionRepository {
 
   Stream<UserProfile?> watchProfile() => profiles
       .doc(account.id)
-      .snapshots()
+      .snapshots(includeMetadataChanges: true)
+      .where((doc) => !doc.metadata.hasPendingWrites)
       .map((doc) => doc.exists ? UserProfile(doc.id, doc.data()!) : null);
 
   Future<void> saveProfile(
@@ -260,7 +261,9 @@ class CollectionRepository {
         );
       }
       final materials = List<String>.from(data['materials']);
-      if (weights.entries.any((e) => !materials.contains(e.key) && e.value > 0)) {
+      if (weights.entries.any(
+        (e) => !materials.contains(e.key) && e.value > 0,
+      )) {
         throw const WorkflowFailure(
           'Record weights only for the requested materials.',
         );

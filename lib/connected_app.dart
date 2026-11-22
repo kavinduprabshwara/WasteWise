@@ -68,7 +68,9 @@ class _ConnectedAppState extends State<ConnectedApp> {
               onExit: widget.onExit,
             );
       return Navigator(
-        key: ValueKey('workflow-${user?.role.name ?? 'onboarding'}'),
+        key: ValueKey(
+          'workflow-${user?.role.name ?? 'onboarding'}-${readDate(user?.data['updatedAt'])?.microsecondsSinceEpoch}',
+        ),
         onGenerateRoute: (_) => MaterialPageRoute<void>(builder: (_) => child),
       );
     },

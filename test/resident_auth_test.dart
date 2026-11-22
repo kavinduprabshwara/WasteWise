@@ -50,6 +50,9 @@ class FakeAuth implements ResidentAuth {
   }
 
   @override
+  Future<void> resetPassword(String email) async {}
+
+  @override
   Future<void> signOut() async {
     if (failure != null) throw failure!;
     emit(null);
