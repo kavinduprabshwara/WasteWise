@@ -1,3 +1,5 @@
+import 'dart:math';
+import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import '../data/collection_repository.dart';
 import '../models/collection.dart';
@@ -216,7 +218,7 @@ Future<void> scheduleRequest(
   UserProfile actor,
   CollectionRequest request,
 ) async {
-  final all = await repo.watchTrips(actor).first;
+  final all = await repo.loadTrips(actor);
   final now = DateTime.now();
   final today = DateTime(now.year, now.month, now.day);
   final available = all
@@ -372,6 +374,174 @@ Future<void> recordReceipt(
   } finally {
     for (final c in fields.values) {
       c.dispose();
+    }
+  }
+}
+
+Future<void> addStaffAccount(
+  BuildContext context,
+  CollectionRepository repo,
+  UserProfile coordinator,
+) async {
+  final name = TextEditingController(),
+      email = TextEditingController(),
+      phone = TextEditingController();
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789!@#';
+  final random = Random.secure();
+  final password = TextEditingController(
+    text: List.generate(
+      16,
+      (_) => alphabet[random.nextInt(alphabet.length)],
+    ).join(),
+  );
+  var role = UserRole.collector;
+  var hidden = true;
+  try {
+    final saved = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => WorkflowDialog(
+        title: 'Add staff account',
+        confirm: 'Create staff account',
+        fields: (ctx, refresh, busy) => [
+          const Text(
+            'Create an account once for a known employee. Residents cannot choose a staff role during public registration.',
+          ),
+          const SizedBox(height: 16),
+          TextFormField(
+            controller: name,
+            enabled: !busy,
+            maxLength: 80,
+            decoration: const InputDecoration(labelText: 'Staff full name'),
+            validator: (v) => (v?.trim().length ?? 0) < 2
+                ? 'Enter the staff member’s name.'
+                : null,
+          ),
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: email,
+            enabled: !busy,
+            keyboardType: TextInputType.emailAddress,
+            decoration: const InputDecoration(labelText: 'Staff email'),
+            validator: (v) =>
+                RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(v?.trim() ?? '')
+                ? null
+                : 'Enter a valid email.',
+          ),
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: phone,
+            enabled: !busy,
+            keyboardType: TextInputType.phone,
+            decoration: const InputDecoration(labelText: 'Staff phone'),
+            validator: (v) =>
+                RegExp(r'^[+0-9 ()-]{7,20}$').hasMatch(v?.trim() ?? '')
+                ? null
+                : 'Enter a valid phone number.',
+          ),
+          const SizedBox(height: 16),
+          DropdownButtonFormField<UserRole>(
+            initialValue: role,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Staff role'),
+            items: const [
+              DropdownMenuItem(
+                value: UserRole.collector,
+                child: Text('Collector / Driver'),
+              ),
+              DropdownMenuItem(
+                value: UserRole.centre,
+                child: Text('Centre staff'),
+              ),
+            ],
+            onChanged: busy
+                ? null
+                : (v) {
+                    role = v!;
+                    refresh();
+                  },
+          ),
+          const SizedBox(height: 16),
+          TextFormField(
+            controller: password,
+            enabled: !busy,
+            obscureText: hidden,
+            decoration: InputDecoration(
+              labelText: 'Temporary password',
+              suffixIcon: IconButton(
+                tooltip: hidden ? 'Show password' : 'Hide password',
+                onPressed: busy
+                    ? null
+                    : () {
+                        hidden = !hidden;
+                        refresh();
+                      },
+                icon: Icon(
+                  hidden
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                ),
+              ),
+            ),
+            validator: (v) =>
+                (v?.length ?? 0) < 8 ? 'Use at least 8 characters.' : null,
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'The staff member signs in on the same login screen. Their account opens the assigned staff dashboard automatically. They can use Forgot password to set their own password.',
+          ),
+        ],
+        action: () => repo.createStaffAccount(
+          coordinator,
+          name: name.text,
+          email: email.text,
+          phone: phone.text,
+          temporaryPassword: password.text,
+          role: role,
+        ),
+      ),
+    );
+    if (saved == true && context.mounted) {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Staff account ready'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('${name.text.trim()} · ${role.label}'),
+              const SizedBox(height: 12),
+              SelectableText(email.text.trim()),
+              const SizedBox(height: 8),
+              const Text(
+                'Share these sign-in details privately. The password is not stored in the profile.',
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () async {
+                await Clipboard.setData(
+                  ClipboardData(
+                    text:
+                        'Email: ${email.text.trim()}\nTemporary password: ${password.text}',
+                  ),
+                );
+              },
+              child: const Text('Copy sign-in details'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Done'),
+            ),
+          ],
+        ),
+      );
+    }
+  } finally {
+    for (final field in [name, email, phone, password]) {
+      field.dispose();
     }
   }
 }

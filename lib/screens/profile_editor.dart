@@ -135,9 +135,26 @@ class _ProfileEditorState extends State<ProfileEditor> {
                       keyboardType: entry.key == 'phone'
                           ? TextInputType.phone
                           : TextInputType.text,
-                      decoration: InputDecoration(labelText: entry.value),
+                      decoration: InputDecoration(
+                        labelText:
+                            entry.key == 'address' &&
+                                [
+                                  UserRole.collector,
+                                  UserRole.centre,
+                                ].contains(widget.profile?.role)
+                            ? 'Address (optional)'
+                            : entry.value,
+                      ),
                       validator: (value) {
                         final v = value?.trim() ?? '';
+                        if (v.isEmpty &&
+                            entry.key == 'address' &&
+                            [
+                              UserRole.collector,
+                              UserRole.centre,
+                            ].contains(widget.profile?.role)) {
+                          return null;
+                        }
                         if (v.isEmpty) return 'This field is required.';
                         if (entry.key == 'name' && v.length < 2) {
                           return 'Enter your full name.';

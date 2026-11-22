@@ -115,8 +115,8 @@ class PickupDetailScreen extends StatelessWidget {
                             ? Icons.check_circle_rounded
                             : Icons.radio_button_unchecked,
                         color: status.index <= request.status.index
-                            ? Palette.forest
-                            : Palette.muted,
+                            ? Theme.of(context).colorScheme.primary
+                            : Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                       const SizedBox(width: 16),
                       Expanded(
@@ -141,8 +141,10 @@ class PickupDetailScreen extends StatelessWidget {
                                 PickupStatus.received =>
                                   'The recycling centre confirms receipt.',
                               },
-                              style: const TextStyle(
-                                color: Palette.muted,
+                              style: TextStyle(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
                                 height: 1.5,
                               ),
                             ),
@@ -170,7 +172,11 @@ class _DetailRow extends StatelessWidget {
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, color: Palette.muted, size: 22),
+        Icon(
+          icon,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+          size: 22,
+        ),
         const SizedBox(width: 14),
         Expanded(
           child: Column(
@@ -178,7 +184,10 @@ class _DetailRow extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: const TextStyle(color: Palette.muted, fontSize: 12),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontSize: 12,
+                ),
               ),
               const SizedBox(height: 5),
               Text(

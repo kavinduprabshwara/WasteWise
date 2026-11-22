@@ -84,7 +84,10 @@ class CollectionCard extends StatelessWidget {
                 ),
               ),
               Chip(
-                label: Text(request.statusLabel),
+                label: Text(
+                  request.statusLabel,
+                  style: const TextStyle(color: Palette.ink),
+                ),
                 backgroundColor: request.status == 'missed'
                     ? const Color(0xFFFFE9D8)
                     : Palette.mint,
@@ -99,7 +102,9 @@ class CollectionCard extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             '${request.residentName} · ${titleCase(request.area)} · ${request.bags} bags / boxes',
-            style: const TextStyle(color: Palette.muted),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 6),
           Text(
@@ -123,7 +128,13 @@ class DetailLine extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 12, color: Palette.muted)),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
         const SizedBox(height: 4),
         Text(
           value,

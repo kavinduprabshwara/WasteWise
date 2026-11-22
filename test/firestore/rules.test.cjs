@@ -43,6 +43,19 @@ async function test(name,fn){await fn();passed++;console.log('PASS '+name);}
  await env.withSecurityRulesDisabled(async ctx=>{
   for(const [id,user] of Object.entries(users))await setDoc(doc(ctx.firestore(),'profiles',id),{...user,email:id+'@example.com',phone:'0771234567',address:'Test address',area:'galle',latitude:null,longitude:null,createdAt:Timestamp.now(),updatedAt:Timestamp.now()});
  });
+ await test('public registration cannot select any staff dashboard',async()=>{
+  for(const role of ['collector','coordinator','centre']){
+   const id='forged-'+role;const database=env.authenticatedContext(id,{email:id+'@example.com'}).firestore();
+   await assertFails(setDoc(doc(database,'profiles',id),{name:'Forged Staff',email:id+'@example.com',phone:'0771234567',address:'Test address',area:'galle',latitude:null,longitude:null,role,createdAt:serverTimestamp(),updatedAt:serverTimestamp()}));
+  }
+ });
+ await test('coordinator can provision known staff but not another coordinator',async()=>{
+  for(const role of ['collector','centre']){
+   const id='provisioned-'+role;
+   await assertSucceeds(setDoc(doc(db('coord'),'profiles',id),{name:'Known Staff',email:id+'@example.com',phone:'0771234567',address:'',area:'galle',latitude:null,longitude:null,role,createdAt:serverTimestamp(),updatedAt:serverTimestamp()}));
+  }
+  await assertFails(setDoc(doc(db('r1'),'profiles','fake-driver'),{name:'Fake Driver',email:'fake@example.com',phone:'0771234567',address:'Test address',area:'galle',latitude:null,longitude:null,role:'collector',createdAt:serverTimestamp(),updatedAt:serverTimestamp()}));
+ });
  await test('resident creates an audited Requested pickup',()=>assertSucceeds(create(db('r1'),'first','r1')));
  await test('anonymous access is denied',()=>assertFails(getDoc(doc(env.unauthenticatedContext().firestore(),'requests','first'))));
  await test('owner reads own request but another resident cannot',async()=>{

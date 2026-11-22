@@ -91,9 +91,11 @@ class _RequestPickupScreenState extends State<RequestPickupScreen> {
               children: [
                 const _StepHeading('01', 'What would you like to recycle?'),
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   'Choose one or more materials.',
-                  style: TextStyle(color: Palette.muted),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
                 const SizedBox(height: 20),
                 FormField<Set<RecyclableMaterial>>(
@@ -244,9 +246,11 @@ class _RequestPickupScreenState extends State<RequestPickupScreen> {
                         ],
                       ),
                     ),
-                    const Text(
+                    Text(
                       'bags / boxes in total',
-                      style: TextStyle(color: Palette.muted),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
@@ -317,17 +321,19 @@ class _RequestPickupScreenState extends State<RequestPickupScreen> {
                       child: Text(
                         _date == null ? 'Choose a date' : displayDate(_date!),
                         style: TextStyle(
-                          color: _date == null ? Palette.muted : Palette.ink,
+                          color: _date == null
+                              ? Theme.of(context).colorScheme.onSurfaceVariant
+                              : Theme.of(context).colorScheme.onSurface,
                         ),
                       ),
                     ),
                   ),
                 ),
                 const SizedBox(height: 12),
-                const Text(
+                Text(
                   'This is your preference. The collection team confirms the actual pickup date.',
                   style: TextStyle(
-                    color: Palette.muted,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                     fontSize: 12,
                     height: 1.5,
                   ),
@@ -365,10 +371,13 @@ class _RequestPickupScreenState extends State<RequestPickupScreen> {
             label: const Text('Send pickup request'),
           ),
           const SizedBox(height: 14),
-          const Text(
+          Text(
             'Demo only - No real collector will be contacted.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: Palette.muted, fontSize: 12),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontSize: 12,
+            ),
           ),
           const SizedBox(height: 24),
         ],

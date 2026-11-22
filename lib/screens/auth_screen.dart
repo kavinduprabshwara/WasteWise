@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../services/resident_auth.dart';
-import '../theme.dart';
 import '../widgets/common.dart';
 
 class AuthScreen extends StatefulWidget {
@@ -119,7 +118,10 @@ class _AuthScreenState extends State<AuthScreen> {
                   _register
                       ? 'Create your WasteWise resident account.'
                       : 'Sign in to your WasteWise resident account.',
-                  style: const TextStyle(color: Palette.muted, height: 1.5),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    height: 1.5,
+                  ),
                 ),
                 const SizedBox(height: 24),
                 Surface(
@@ -226,8 +228,8 @@ class _AuthScreenState extends State<AuthScreen> {
                               padding: const EdgeInsets.only(top: 12),
                               child: Text(
                                 _notice!,
-                                style: const TextStyle(
-                                  color: Palette.forest,
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.primary,
                                   height: 1.5,
                                 ),
                               ),
@@ -288,11 +290,11 @@ class _AuthScreenState extends State<AuthScreen> {
                   ),
                 ),
                 const SizedBox(height: 20),
-                const Text(
-                  'Request a pickup, follow its confirmed schedule and keep a record of recycling. Staff accounts receive access from the coordinator.',
+                Text(
+                  'Request a pickup, follow its confirmed schedule and keep a record of recycling. Residents can register here. Staff sign in with the account supplied by their coordinator.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: Palette.muted,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                     fontSize: 12,
                     height: 1.6,
                   ),

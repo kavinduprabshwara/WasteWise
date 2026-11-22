@@ -84,7 +84,7 @@ void main() {
   });
 
   testWidgets('invalid input never reaches authentication', (tester) async {
-    await tester.pumpWidget(ResidentAccess(auth: auth));
+    await tester.pumpWidget(ResidentAccess(auth: auth, showWelcome: false));
     await tester.pumpAndSettle();
     await submit(tester);
     expect(find.text('Enter a valid email address.'), findsOneWidget);
@@ -108,7 +108,7 @@ void main() {
   testWidgets('registration opens resident app after auth succeeds', (
     tester,
   ) async {
-    await tester.pumpWidget(ResidentAccess(auth: auth));
+    await tester.pumpWidget(ResidentAccess(auth: auth, showWelcome: false));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('auth-switch')));
     await tester.pumpAndSettle();
@@ -135,7 +135,7 @@ void main() {
     auth.failure = const AuthFailure(
       'Check your email and password and try again.',
     );
-    await tester.pumpWidget(ResidentAccess(auth: auth));
+    await tester.pumpWidget(ResidentAccess(auth: auth, showWelcome: false));
     await tester.pumpAndSettle();
     await enterCredentials(tester);
     await submit(tester);
@@ -152,7 +152,7 @@ void main() {
 
   testWidgets('pending sign-in cannot be sent twice', (tester) async {
     auth.pending = Completer<void>();
-    await tester.pumpWidget(ResidentAccess(auth: auth));
+    await tester.pumpWidget(ResidentAccess(auth: auth, showWelcome: false));
     await tester.pumpAndSettle();
     await enterCredentials(tester);
     await tester.ensureVisible(find.byKey(const Key('auth-submit')));
@@ -182,7 +182,7 @@ void main() {
         id: 'first',
         email: 'first@example.com',
       );
-      await tester.pumpWidget(ResidentAccess(auth: auth));
+      await tester.pumpWidget(ResidentAccess(auth: auth, showWelcome: false));
       await tester.pumpAndSettle();
       expect(
         find.textContaining('Signed in as first@example.com'),
@@ -211,7 +211,7 @@ void main() {
         id: 'first',
         email: 'first@example.com',
       );
-      await tester.pumpWidget(ResidentAccess(auth: auth));
+      await tester.pumpWidget(ResidentAccess(auth: auth, showWelcome: false));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.byKey(const Key('hero-request')));
       await tester.tap(find.byKey(const Key('hero-request')));
@@ -248,7 +248,7 @@ void main() {
   testWidgets('guest can explore practice mode and return to sign-in', (
     tester,
   ) async {
-    await tester.pumpWidget(ResidentAccess(auth: auth));
+    await tester.pumpWidget(ResidentAccess(auth: auth, showWelcome: false));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Explore in practice mode'));
     await tester.tap(find.text('Explore in practice mode'));
@@ -268,7 +268,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      await tester.pumpWidget(ResidentAccess(auth: auth));
+      await tester.pumpWidget(ResidentAccess(auth: auth, showWelcome: false));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       await tester.ensureVisible(find.byKey(const Key('auth-switch')));

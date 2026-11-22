@@ -40,21 +40,35 @@ class Surface extends StatelessWidget {
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(24),
-    this.color = Colors.white,
+    this.color,
   });
   final Widget child;
   final EdgeInsetsGeometry padding;
-  final Color color;
+  final Color? color;
   @override
-  Widget build(BuildContext context) => Container(
-    padding: padding,
-    decoration: BoxDecoration(
-      color: color,
-      borderRadius: BorderRadius.circular(24),
-      border: Border.all(color: Palette.line),
-    ),
-    child: child,
-  );
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final foreground = color == null
+        ? theme.colorScheme.onSurface
+        : ThemeData.estimateBrightnessForColor(color!) == Brightness.dark
+        ? Colors.white
+        : Palette.ink;
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: color ?? theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: theme.dividerColor),
+      ),
+      child: DefaultTextStyle.merge(
+        style: TextStyle(color: foreground),
+        child: IconTheme.merge(
+          data: IconThemeData(color: foreground),
+          child: child,
+        ),
+      ),
+    );
+  }
 }
 
 class PageBody extends StatelessWidget {
@@ -103,7 +117,10 @@ class SectionTitle extends StatelessWidget {
                 const SizedBox(height: 6),
                 Text(
                   subtitle!,
-                  style: const TextStyle(color: Palette.muted, height: 1.5),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    height: 1.5,
+                  ),
                 ),
               ],
             ],
@@ -144,10 +161,10 @@ class PickupCard extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
     child: Material(
-      color: Colors.white,
+      color: Theme.of(context).colorScheme.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        side: const BorderSide(color: Palette.line),
+        side: BorderSide(color: Theme.of(context).dividerColor),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -159,7 +176,10 @@ class PickupCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.recycling_rounded, color: Palette.forest),
+                  Icon(
+                    Icons.recycling_rounded,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
@@ -181,22 +201,25 @@ class PickupCard extends StatelessWidget {
               const SizedBox(height: 6),
               Text(
                 '${request.bags} ${request.bags == 1 ? 'bag / box' : 'bags / boxes'} - Preferred ${displayDate(request.preferredDate)}',
-                style: const TextStyle(color: Palette.muted, height: 1.5),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  height: 1.5,
+                ),
               ),
               const SizedBox(height: 12),
-              const Row(
+              Row(
                 children: [
                   Text(
                     'View request',
                     style: TextStyle(
-                      color: Palette.forest,
+                      color: Theme.of(context).colorScheme.primary,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   SizedBox(width: 5),
                   Icon(
                     Icons.arrow_forward_rounded,
-                    color: Palette.forest,
+                    color: Theme.of(context).colorScheme.primary,
                     size: 18,
                   ),
                 ],
@@ -217,12 +240,12 @@ class EmptyPickups extends StatelessWidget {
     child: Column(
       children: [
         const SizedBox(height: 8),
-        const CircleAvatar(
+        CircleAvatar(
           radius: 34,
           backgroundColor: Palette.mint,
           child: Icon(
             Icons.local_shipping_outlined,
-            color: Palette.forest,
+            color: Theme.of(context).colorScheme.primary,
             size: 32,
           ),
         ),
@@ -233,10 +256,13 @@ class EmptyPickups extends StatelessWidget {
           style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 8),
-        const Text(
+        Text(
           'Got recyclables ready? Send a request and follow its progress here.',
           textAlign: TextAlign.center,
-          style: TextStyle(color: Palette.muted, height: 1.6),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+            height: 1.6,
+          ),
         ),
         const SizedBox(height: 20),
         FilledButton.icon(

@@ -1,12 +1,20 @@
 import 'package:flutter/material.dart';
 import 'app.dart';
 import 'screens/auth_screen.dart';
+import 'screens/welcome_screen.dart';
 import 'services/resident_auth.dart';
 import 'theme.dart';
+import 'preferences.dart';
 
 class ResidentAccess extends StatefulWidget {
-  const ResidentAccess({super.key, required this.auth, this.signedInBuilder});
+  const ResidentAccess({
+    super.key,
+    required this.auth,
+    this.signedInBuilder,
+    this.showWelcome = true,
+  });
   final ResidentAuth auth;
+  final bool showWelcome;
   final Widget Function(ResidentAccount, Future<void> Function())?
   signedInBuilder;
   @override
@@ -16,6 +24,7 @@ class ResidentAccess extends StatefulWidget {
 class _ResidentAccessState extends State<ResidentAccess> {
   late Stream<ResidentAccount?> _session;
   bool _practice = false;
+  bool _started = false;
   @override
   void initState() {
     super.initState();
@@ -32,6 +41,8 @@ class _ResidentAccessState extends State<ResidentAccess> {
     title: 'WasteWise',
     debugShowCheckedModeBanner: false,
     theme: buildTheme(),
+    darkTheme: buildTheme(dark: true),
+    themeMode: PreferencesScope.modeOf(context),
     home: _practice
         ? _navigator(
             'guest',
@@ -47,6 +58,14 @@ class _ResidentAccessState extends State<ResidentAccess> {
         : StreamBuilder<ResidentAccount?>(
             stream: _session,
             builder: (context, snapshot) {
+              if (widget.showWelcome && !_started) {
+                return _navigator(
+                  'welcome',
+                  WelcomeScreen(
+                    onGetStarted: () => setState(() => _started = true),
+                  ),
+                );
+              }
               if (snapshot.hasError) {
                 return Scaffold(
                   body: SafeArea(

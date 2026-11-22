@@ -19,10 +19,10 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => PageBody(
     children: [
-      const Text(
+      Text(
         'YOUR RECYCLING SPACE',
         style: TextStyle(
-          color: Palette.muted,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
           fontSize: 11,
           fontWeight: FontWeight.w800,
           letterSpacing: 1.7,
@@ -65,26 +65,31 @@ class HomeScreen extends StatelessWidget {
       else ...[
         Text(
           '${requests.length} ${requests.length == 1 ? 'request' : 'requests'} in this session',
-          style: const TextStyle(color: Palette.muted),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
         const SizedBox(height: 14),
         for (final request in requests.take(2))
           PickupCard(request: request, onTap: () => onDetail(request)),
       ],
       const SizedBox(height: 24),
-      const Row(
+      Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(
             Icons.tips_and_updates_outlined,
-            color: Palette.forest,
+            color: Theme.of(context).colorScheme.primary,
             size: 20,
           ),
           SizedBox(width: 10),
           Expanded(
             child: Text(
               'A quick prep tip: keep paper dry, empty plastic bottles and flatten cardboard boxes.',
-              style: TextStyle(color: Palette.muted, height: 1.6),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                height: 1.6,
+              ),
             ),
           ),
         ],
@@ -154,7 +159,7 @@ class _Hero extends StatelessWidget {
             onPressed: onRequest,
             style: FilledButton.styleFrom(
               backgroundColor: const Color(0xFFD6EAA9),
-              foregroundColor: Palette.forest,
+              foregroundColor: Theme.of(context).colorScheme.primary,
             ),
             icon: const Icon(Icons.add_rounded),
             label: const Text('Request pickup'),
@@ -301,10 +306,10 @@ class _MaterialCard extends StatelessWidget {
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) => Material(
-    color: Colors.white,
+    color: Theme.of(context).colorScheme.surface,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(20),
-      side: const BorderSide(color: Palette.line),
+      side: BorderSide(color: Theme.of(context).dividerColor),
     ),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
@@ -336,8 +341,8 @@ class _MaterialCard extends StatelessWidget {
                   const SizedBox(height: 5),
                   Text(
                     type.hint,
-                    style: const TextStyle(
-                      color: Palette.muted,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                       fontSize: 12,
                       height: 1.4,
                     ),
@@ -346,10 +351,10 @@ class _MaterialCard extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 4),
-            const Icon(
+            Icon(
               Icons.north_east_rounded,
               size: 17,
-              color: Palette.muted,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ],
         ),

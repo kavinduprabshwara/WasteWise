@@ -48,9 +48,35 @@ Map<String, dynamic> requestData(String status) => {
 
 class FakeRepository implements CollectionRepository {
   int submissions = 0;
+  int peopleLoads = 0;
+  UserRole? provisionedRole;
+  String? provisionedEmail;
+  Map<String, dynamic>? savedProfile;
+  bool cachedPeopleEmpty = false;
   WorkflowFailure? failure;
   Map<String, dynamic>? submitted;
   final rows = <CollectionRequest>[];
+  @override
+  Future<void> saveProfile(
+    Map<String, dynamic> fields, {
+    required bool create,
+  }) async {
+    savedProfile = Map<String, dynamic>.from(fields);
+  }
+
+  @override
+  Future<void> createStaffAccount(
+    UserProfile coordinator, {
+    required String name,
+    required String email,
+    required String phone,
+    required String temporaryPassword,
+    required UserRole role,
+  }) async {
+    provisionedRole = role;
+    provisionedEmail = email;
+  }
+
   @override
   ResidentAccount get account =>
       const ResidentAccount(id: 'test-user', email: 'test@example.com');
@@ -60,14 +86,34 @@ class FakeRepository implements CollectionRepository {
   @override
   Stream<List<PickupTrip>> watchTrips(UserProfile user) => Stream.value([]);
   @override
-  Stream<List<UserProfile>> watchPeople() => Stream.value([
-    profile(UserRole.coordinator),
-    UserProfile('worker', {
-      'name': 'Worker',
-      'email': 'worker@example.com',
-      'role': 'collector',
-    }),
-  ]);
+  Future<List<UserProfile>> loadPeople() async {
+    peopleLoads++;
+    return [
+      profile(UserRole.coordinator),
+      UserProfile('worker', {
+        'name': 'Worker',
+        'email': 'worker@example.com',
+        'role': 'collector',
+      }),
+    ];
+  }
+
+  @override
+  Future<List<PickupTrip>> loadTrips(UserProfile user) async => [];
+
+  @override
+  Stream<List<UserProfile>> watchPeople() => Stream.value(
+    cachedPeopleEmpty
+        ? []
+        : [
+            profile(UserRole.coordinator),
+            UserProfile('worker', {
+              'name': 'Worker',
+              'email': 'worker@example.com',
+              'role': 'collector',
+            }),
+          ],
+  );
   @override
   Stream<CollectionRequest?> watchRequest(String id) =>
       Stream.value(rows.where((r) => r.id == id).firstOrNull);
@@ -151,6 +197,71 @@ void main() {
       });
     }
   }
+
+  testWidgets(
+    'trip planner loads complete staff options instead of an empty cache',
+    (tester) async {
+      final repo = FakeRepository()..cachedPeopleEmpty = true;
+      repo.rows.add(CollectionRequest('pending', requestData('requested')));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ConnectedHome(
+            repository: repo,
+            user: profile(UserRole.coordinator),
+            onExit: () async {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Trips'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Plan trip'));
+      await tester.pumpAndSettle();
+      expect(repo.peopleLoads, 1);
+      expect(find.text('Plan an area trip'), findsOneWidget);
+      expect(find.textContaining('No collectors are available'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'coordinator provisions a driver through Team without public staff signup',
+    (tester) async {
+      final repo = FakeRepository();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ConnectedHome(
+            repository: repo,
+            user: profile(UserRole.coordinator),
+            onExit: () async {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Team'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add staff account'));
+      await tester.pumpAndSettle();
+      for (final entry in {
+        'Staff full name': 'Known Worker',
+        'Staff email': 'worker@example.com',
+        'Staff phone': '0771234567',
+      }.entries) {
+        await tester.enterText(
+          find.widgetWithText(TextFormField, entry.key),
+          entry.value,
+        );
+      }
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Create staff account'));
+      await tester.pumpAndSettle();
+      expect(repo.provisionedRole, UserRole.collector);
+      expect(repo.provisionedEmail, 'worker@example.com');
+      expect(find.text('Staff account ready'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('failed cloud write keeps the form and allows retry', (
     tester,

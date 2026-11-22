@@ -6,6 +6,7 @@ import 'screens/pickup_detail_screen.dart';
 import 'screens/pickups_screen.dart';
 import 'screens/request_pickup_screen.dart';
 import 'theme.dart';
+import 'preferences.dart';
 import 'widgets/common.dart';
 
 class WasteWiseApp extends StatelessWidget {
@@ -19,6 +20,8 @@ class WasteWiseApp extends StatelessWidget {
     title: 'WasteWise',
     debugShowCheckedModeBanner: false,
     theme: buildTheme(),
+    darkTheme: buildTheme(dark: true),
+    themeMode: PreferencesScope.modeOf(context),
     home: ResidentExperience(
       store: store,
       accountEmail: accountEmail,
@@ -180,8 +183,12 @@ class _ResidentShellState extends State<_ResidentShell> {
                       extended: true,
                       minExtendedWidth: 220,
                       selectedIndex: _page,
-                      backgroundColor: Palette.canvas,
-                      indicatorColor: Palette.mint,
+                      backgroundColor: Theme.of(
+                        context,
+                      ).scaffoldBackgroundColor,
+                      indicatorColor: Theme.of(
+                        context,
+                      ).colorScheme.secondaryContainer,
                       onDestinationSelected: (value) =>
                           setState(() => _page = value),
                       groupAlignment: -0.9,
@@ -324,8 +331,8 @@ class _GuideStep extends StatelessWidget {
         backgroundColor: Palette.mint,
         child: Text(
           number,
-          style: const TextStyle(
-            color: Palette.forest,
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.primary,
             fontWeight: FontWeight.w800,
           ),
         ),
@@ -342,7 +349,10 @@ class _GuideStep extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               text,
-              style: const TextStyle(color: Palette.muted, height: 1.6),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                height: 1.6,
+              ),
             ),
           ],
         ),

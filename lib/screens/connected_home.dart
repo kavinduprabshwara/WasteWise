@@ -8,6 +8,7 @@ import '../widgets/cloud_widgets.dart';
 import 'cloud_request_screen.dart';
 import 'collection_detail_screen.dart';
 import 'profile_editor.dart';
+import 'settings_screen.dart';
 import 'workflow_dialogs.dart';
 
 class ConnectedHome extends StatefulWidget {
@@ -107,19 +108,26 @@ class _ConnectedHomeState extends State<ConnectedHome> {
           toolbarHeight: 78,
           actions: [
             IconButton(
-              tooltip: 'Your profile',
+              tooltip: 'Settings',
               onPressed: working
                   ? null
                   : () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                        builder: (ctx) => ProfileEditor(
-                          repository: widget.repository,
-                          profile: widget.user,
-                          onSaved: () => Navigator.of(ctx).pop(),
+                        builder: (ctx) => SettingsScreen(
+                          onProfile: () => Navigator.of(ctx).push(
+                            MaterialPageRoute<void>(
+                              builder: (profileContext) => ProfileEditor(
+                                repository: widget.repository,
+                                profile: widget.user,
+                                onSaved: () =>
+                                    Navigator.of(profileContext).pop(),
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ),
-              icon: const Icon(Icons.person_outline_rounded),
+              icon: const Icon(Icons.settings_outlined),
             ),
             IconButton(
               tooltip: 'Sign out',
@@ -141,8 +149,12 @@ class _ConnectedHomeState extends State<ConnectedHome> {
                       minExtendedWidth: 210,
                       selectedIndex: page,
                       onDestinationSelected: (v) => setState(() => page = v),
-                      backgroundColor: Palette.canvas,
-                      indicatorColor: Palette.mint,
+                      backgroundColor: Theme.of(
+                        context,
+                      ).scaffoldBackgroundColor,
+                      indicatorColor: Theme.of(
+                        context,
+                      ).colorScheme.secondaryContainer,
                       destinations: [
                         for (final label in labels)
                           NavigationRailDestination(
@@ -215,9 +227,9 @@ class _ConnectedHomeState extends State<ConnectedHome> {
     children: [
       Text(
         widget.user.role.label.toUpperCase(),
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 12,
-          color: Palette.muted,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
           fontWeight: FontWeight.w700,
           letterSpacing: 1.5,
         ),
@@ -312,9 +324,13 @@ class _ConnectedHomeState extends State<ConnectedHome> {
               .take(4))
         CollectionCard(request: request, onTap: () => detail(request)),
       const SizedBox(height: 16),
-      const Text(
+      Text(
         'Academic project for one sample service area. Physical collection operations require an operating collection partner.',
-        style: TextStyle(color: Palette.muted, fontSize: 12, height: 1.5),
+        style: TextStyle(
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+          fontSize: 12,
+          height: 1.5,
+        ),
       ),
     ],
   );
@@ -383,7 +399,9 @@ class _ConnectedHomeState extends State<ConnectedHome> {
         const SizedBox(height: 20),
         Text(
           '${filtered.length} matching requests',
-          style: const TextStyle(color: Palette.muted),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
         const SizedBox(height: 12),
         if (filtered.isEmpty)
@@ -417,7 +435,7 @@ class _TripsPanelState extends State<TripsPanel> {
   Future<void> create() async {
     setState(() => busy = true);
     try {
-      final people = await widget.repository.watchPeople().first;
+      final people = await widget.repository.loadPeople();
       if (!mounted) return;
       await planTrip(
         context,
@@ -559,8 +577,20 @@ class _TeamPanelState extends State<TeamPanel> {
       const SectionTitle(
         'Team access',
         subtitle:
-            'Workers register their own accounts first. Assign their roles here; ordinary residents cannot grant staff access.',
+            'Create accounts for known staff. Residents register separately; staff dashboards are ready when staff sign in.',
       ),
+      FilledButton.icon(
+        onPressed: () async {
+          try {
+            await addStaffAccount(context, widget.repository, widget.user);
+          } catch (error) {
+            if (context.mounted) showFailure(context, error);
+          }
+        },
+        icon: const Icon(Icons.person_add_alt_1),
+        label: const Text('Add staff account'),
+      ),
+      const SizedBox(height: 20),
       TextField(
         onChanged: (v) => setState(() => search = v.toLowerCase()),
         decoration: const InputDecoration(

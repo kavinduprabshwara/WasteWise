@@ -1,3 +1,5 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/collection.dart';
 import '../services/resident_auth.dart';
@@ -23,7 +25,8 @@ class CollectionRepository {
     Map<String, dynamic> fields, {
     required bool create,
   }) async {
-    final clean = {...fields, 'updatedAt': FieldValue.serverTimestamp()};
+    final clean = {...fields, 'updatedAt': FieldValue.serverTimestamp()}
+      ..remove('role');
     if (create) {
       await profiles.doc(account.id).set({
         ...clean,
@@ -34,6 +37,89 @@ class CollectionRepository {
     } else {
       await profiles.doc(account.id).update(clean);
     }
+  }
+
+  /// A separate Auth instance creates staff without signing out the coordinator.
+  Future<void> createStaffAccount(
+    UserProfile coordinator, {
+    required String name,
+    required String email,
+    required String phone,
+    required String temporaryPassword,
+    required UserRole role,
+  }) async {
+    if (coordinator.id != account.id ||
+        coordinator.role != UserRole.coordinator ||
+        ![UserRole.collector, UserRole.centre].contains(role)) {
+      throw const WorkflowFailure(
+        'Only the coordinator can create collector or centre accounts.',
+      );
+    }
+    final secondary = await Firebase.initializeApp(
+      name: 'staff-setup-${DateTime.now().microsecondsSinceEpoch}',
+      options: Firebase.app().options,
+    );
+    final staffAuth = FirebaseAuth.instanceFor(app: secondary);
+    User? created;
+    try {
+      final credential = await staffAuth.createUserWithEmailAndPassword(
+        email: email.trim().toLowerCase(),
+        password: temporaryPassword,
+      );
+      created = credential.user!;
+      await profiles.doc(created.uid).set({
+        'name': name.trim(),
+        'email': email.trim().toLowerCase(),
+        'phone': phone.trim(),
+        'address': '',
+        'area': coordinator.area,
+        'latitude': null,
+        'longitude': null,
+        'role': role.name,
+        'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } catch (error) {
+      // Avoid leaving an unusable staff sign-in if its profile could not be saved.
+      if (created != null) {
+        try {
+          await created.delete();
+        } catch (_) {
+          /* A later admin retry may be needed if offline. */
+        }
+      }
+      if (error is FirebaseAuthException) {
+        throw WorkflowFailure(
+          error.code == 'email-already-in-use'
+              ? 'This email already has an account. Find that known staff member in Team to manage their access.'
+              : authErrorMessage(error.code),
+        );
+      }
+      rethrow;
+    } finally {
+      try {
+        await staffAuth.signOut();
+      } finally {
+        await secondary.delete();
+      }
+    }
+  }
+
+  // Selection dialogs need a complete server result, not the first cached snapshot.
+  Future<List<UserProfile>> loadPeople() async {
+    final result = await profiles.get(const GetOptions(source: Source.server));
+    return result.docs.map((doc) => UserProfile(doc.id, doc.data())).toList()
+      ..sort((a, b) => a.name.compareTo(b.name));
+  }
+
+  Future<List<PickupTrip>> loadTrips(UserProfile user) async {
+    Query<Map<String, dynamic>> query = trips;
+    if (user.role == UserRole.collector) {
+      query = query.where('collectorId', isEqualTo: user.id);
+    }
+    final result = await query.get(const GetOptions(source: Source.server));
+    return result.docs.map((doc) => PickupTrip(doc.id, doc.data())).toList()
+      ..sort((a, b) => b.date.compareTo(a.date));
   }
 
   Stream<List<UserProfile>> watchPeople() => profiles.snapshots().map(

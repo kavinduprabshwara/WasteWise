@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'app.dart';
 import 'theme.dart';
+import 'preferences.dart';
 import 'widgets/common.dart';
 
 /// Keeps connection errors separate from the independently usable practice app.
@@ -53,6 +54,8 @@ class _FirebaseStartupState extends State<FirebaseStartup> {
         return MaterialApp(
           title: 'WasteWise',
           theme: buildTheme(),
+          darkTheme: buildTheme(dark: true),
+          themeMode: PreferencesScope.modeOf(context),
           debugShowCheckedModeBanner: false,
           home: Scaffold(
             body: SafeArea(
@@ -67,9 +70,9 @@ class _FirebaseStartupState extends State<FirebaseStartup> {
                         const Brand(),
                         const SizedBox(height: 36),
                         if (failed)
-                          const Icon(
+                          Icon(
                             Icons.wifi_off_rounded,
-                            color: Palette.forest,
+                            color: Theme.of(context).colorScheme.primary,
                             size: 44,
                           )
                         else
@@ -89,8 +92,10 @@ class _FirebaseStartupState extends State<FirebaseStartup> {
                               ? 'Check your internet connection and try again. You can also explore the resident demo in practice mode.'
                               : 'Getting the app ready for you.',
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: Palette.muted,
+                          style: TextStyle(
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurfaceVariant,
                             height: 1.6,
                           ),
                         ),

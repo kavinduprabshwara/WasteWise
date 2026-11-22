@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../data/collection_repository.dart';
 import '../models/collection.dart';
-import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/cloud_widgets.dart';
 
@@ -235,9 +234,11 @@ class _CloudRequestScreenState extends State<CloudRequestScreen> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  const Text(
+                  Text(
                     'The preferred date is not a confirmed booking.',
-                    style: TextStyle(color: Palette.muted),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ),
                   const SizedBox(height: 20),
                   const Text(
@@ -332,10 +333,14 @@ class _CloudRequestScreenState extends State<CloudRequestScreen> {
               child: Text(busy ? 'Saving request…' : 'Send pickup request'),
             ),
             const SizedBox(height: 12),
-            const Text(
+            Text(
               'This project coordinates sample collection work. A request is confirmed only after coordinator scheduling.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Palette.muted, fontSize: 12, height: 1.5),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontSize: 12,
+                height: 1.5,
+              ),
             ),
           ],
         ),

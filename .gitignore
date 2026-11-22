@@ -51,3 +51,7 @@ app.*.map.json
 .env.*
 *-adminsdk-*.json
 service-account*.json
+
+# Android/Kotlin generated caches
+/android/.kotlin/
+/android/build/

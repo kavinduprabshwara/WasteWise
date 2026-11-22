@@ -15,15 +15,17 @@ service cloud.firestore {
         d.name is string && d.name.size() >= 2 && d.name.size() <= 80 &&
         d.email is string && d.email.size() <= 254 &&
         d.phone is string && d.phone.matches('^[+0-9 ()-]{7,20}$') &&
-        d.address is string && d.address.size() > 0 && d.address.size() <= 300 &&
+        d.address is string && (d.role in ['collector','centre'] || d.address.size() > 0) && d.address.size() <= 300 &&
         d.area is string && d.area.size() > 0 && d.area.size() <= 60 &&
         location(d) && d.role in ['resident','coordinator','collector','centre'] && d.createdAt is timestamp && d.updatedAt == request.time;
     }
     match /profiles/{uid} {
       allow get: if signedIn() && (uid == request.auth.uid || coordinator());
       allow list: if coordinator();
-      allow create: if signedIn() && uid == request.auth.uid && validProfile(request.resource.data) &&
-        request.resource.data.email == request.auth.token.email && request.resource.data.role == 'resident' && request.resource.data.createdAt == request.time;
+      allow create: if signedIn() && validProfile(request.resource.data) && request.resource.data.createdAt == request.time && (
+        (uid == request.auth.uid && request.resource.data.email == request.auth.token.email && request.resource.data.role == 'resident') ||
+        (coordinator() && uid != request.auth.uid && request.resource.data.role in ['collector','centre'])
+      );
       allow update: if signedIn() && validProfile(request.resource.data) && (
         (uid == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','phone','address','area','latitude','longitude','updatedAt'])) ||
         (coordinator() && uid != request.auth.uid && resource.data.role != 'coordinator' &&

@@ -285,9 +285,11 @@ class _CollectionDetailScreenState extends State<CollectionDetailScreen> {
                               child: Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Icon(
+                                  Icon(
                                     Icons.check_circle_outline,
-                                    color: Palette.forest,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.primary,
                                   ),
                                   const SizedBox(width: 12),
                                   Expanded(
@@ -305,9 +307,11 @@ class _CollectionDetailScreenState extends State<CollectionDetailScreen> {
                                         Text(event['note'] as String),
                                         Text(
                                           dateLabel(readDate(event['at'])),
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 12,
-                                            color: Palette.muted,
+                                            color: Theme.of(
+                                              context,
+                                            ).colorScheme.onSurfaceVariant,
                                           ),
                                         ),
                                       ],
