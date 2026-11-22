@@ -18,7 +18,7 @@ This is an academic system for one operator, one recycling centre and a sample s
 | --- | --- |
 | Resident | Create an account, save a profile/address/location, submit requests, optionally attach a small photo, and follow dates/status/history. |
 | Coordinator | Search requests by area/resident/reference, plan area trips, assign collectors, confirm dates, reschedule missed pickups, manage worker roles and view summaries. Can also record centre receipts. |
-| Collector | View assigned trips and requests, open pickup locations in maps, and record collected or missed pickups with a reason. |
+| Collector | View assigned trips/home pins and foreground GPS, open Google Maps directions, and record collected or missed pickups with a reason. |
 | Centre staff | View collected/received pickups, record measured material weights once, and view receipt summaries. |
 
 Public registration creates Resident accounts only. The coordinator uses **Team → Add Staff** to create Collector or Centre staff accounts with their role already assigned. All roles use the same login screen.
@@ -27,7 +27,7 @@ Public registration creates Resident accounts only. The coordinator uses **Team 
 
 `Requested → Scheduled → Collected → Received`
 
-A missed pickup becomes **Missed** and remains open for coordinator rescheduling. A resident's preferred date is never a confirmed booking. Scheduling copies a real trip's date and assigned collector into the request. Receipt weights are measured kilograms; estimated bags/boxes are not treated as weights.
+A missed pickup becomes **Missed** and remains open for coordinator rescheduling. A preferred date becomes confirmed only when a trip and registered collector are saved with the request. The default planner does this automatically; coordinators can also schedule or reassign manually. Receipt weights are measured kilograms; estimated bags/boxes are not treated as weights.
 
 Changes are saved with an audit event. Request updates and their history events are atomic. Centre receipt and request completion are also atomic, preventing duplicate receipts and invalid status jumps.
 
@@ -40,10 +40,38 @@ An animated welcome screen opens before sign-in. **Get started** opens login, or
 - Firebase web and Android apps, email/password authentication and Firestore are configured.
 - Profiles, requests, area trips, assignments, missed/rescheduled pickups, centre receipts, summaries and coordinator-created staff accounts are implemented.
 - The Android app has been installed and opened on the connected phone. The user created the owner account there and coordinator access has been granted.
-- **39 Flutter tests** and **23 Firestore security/workflow scenarios** passed. Static analysis found no issues. Updated rules are deployed.
+- **55 Flutter tests** and **31 Firestore security/workflow scenarios** passed. Static analysis found no issues. Updated rules are deployed.
 - Animated Welcome, Get started/login and Dark mode persistence passed live browser checks with no page errors. The corrected release APK was installed on the connected phone.
-- Release APK and web builds pass. Live browser checks passed the complete four-role workflow: resident request → scheduling → missed/reschedule → collected → measured receipt → report and live resident updates. A separate check saved an optional photo and verified persistence after refresh. Temporary test accounts/data were removed; no browser page errors occurred.
+- Android **1.0.0+3** is installed on the connected phone; fresh APK and web builds pass. Live checks also passed free automatic assignment, the saved home pin/GPS UI (simulated test GPS/tiles), and the measured receipt view.
+- Live browser checks passed the complete four-role workflow: resident request → scheduling → missed/reschedule → collected → measured receipt → report and live resident updates. A separate check saved an optional photo and verified persistence after refresh. Temporary test accounts/data were removed; no browser page errors occurred.
 - Guest practice mode remains an explicit, session-only exploration option. Signed-in accounts use Firebase.
+
+## Automatic trip planning without paid services
+
+Requests plan themselves at submission, using a Firestore transaction on the existing free Spark plan. No Cloud Functions, service-account key, paid AI API or billing upgrade is used. Normal Firebase free quotas apply.
+
+1. Read the minimal published collector roster (name and availability only; no email, phone or home address).
+2. Look for the same area’s nearest existing trip from the preferred date through the next **three days**. This also includes trips manually published by the coordinator.
+3. Reuse that trip; otherwise create a trip for the preferred date and select the registered collector with the fewest automatic/published area trips on that date, with a stable tie break.
+4. Save the trip, public planning slot, private request/assignment and immutable history atomically. Concurrent requests reuse a shared slot.
+5. With no published collector, keep the request Requested. Collector creation, coordinator sign-in and **Trips → Refresh automatic plans** retry waiting requests. Past requests without a suitable future trip remain for manual review.
+
+Collectors are considered available when published from trusted Collector accounts. This is a simple operator default; shift/capacity management is not modelled. Staff can override an individual assignment/date through pickup details. Collected/missed outcomes and measured receipts still require the responsible person’s action.
+
+## Maps and receipts
+
+- **Profile / Request pickup → Choose home pin on map:** use current location or tap the house entrance, then save. Check GPS accuracy and adjust the pin. Saved profile coordinates are reused for new requests.
+- **Collector overview → Open pickup map** or **Trips → Open trip map:** all accessible saved home pins appear, with a moving GPS marker while the map is open. Pan freely or use My location / Show all homes.
+- Requests without coordinates are listed clearly as **Pin missing** and use address directions; the app does not invent a house position.
+- Select a home for directions. Google Maps provides the driving route and turn-by-turn navigation. Trips with many stops open navigation groups of at most four stops, retaining every stop across groups to support mobile browser waypoint limits.
+- WasteWise does not store or share the collector’s GPS in Firestore. It pauses GPS when the map is backgrounded; Google Maps handles its own navigation while open. This does not add resident-facing live vehicle tracking.
+- **Received pickup → View centre receipt:** measured material totals and receipt date, with a Copy receipt action. Pending pickups cannot produce receipts.
+
+The map uses `flutter_map` with OpenStreetMap tiles, visible attribution, an app-specific User-Agent and built-in normal-view caching. No bulk download/offline-map feature is provided. Change the provider with `--dart-define=MAP_TILE_URL=...` if needed. Map tiles and navigation need internet; public OSM availability is best-effort.
+
+## Lecturer feedback and sample testing
+
+The lecturer approved the proposal and asked to keep area trip planning simple and add a testing plan with sample pickup data. [Testing plan](docs/testing/TESTING_PLAN.md) and [10 fictitious pickups](docs/testing/sample_pickups.json) are included. The sample report totals **7.75 kg**, excluding unreceived estimates. Representative-user usability sessions still need to be conducted and recorded; automated tests are not participant feedback.
 
 ## Technology and data
 
@@ -61,6 +89,8 @@ requests/{requestId}                   Request, assignment, dates, status and we
 requests/{requestId}/events/{eventId}   Immutable workflow history
 trips/{tripId}                         Area, date and assigned collector
 receipts/{requestId}                   One measured receipt per pickup
+collectorRoster/{uid}                  Published name/availability only
+automaticPlans/{area_date_slot}        Shared area/date/collector planning slot
 ```
 
 Residents can access their own records. Collectors can access assigned requests. Centre staff can access pickups awaiting receipt or already received. Coordinators manage the operator workflow. Rules reject self-promotion, forged owners/statuses, invalid weights and missing audit/receipt records.
@@ -110,8 +140,8 @@ After a role change, the account's dashboard updates automatically. Each account
 
 ## Demonstration
 
-1. As a resident, create a pickup request using the saved address. Show that its preferred date is unconfirmed.
-2. As coordinator, create an area trip with a collector and date, then schedule the request onto it.
+1. As a resident, save a home pin and submit a pickup using the saved address. With an available collector, show the automatically confirmed trip/date; without one, show Requested.
+2. As coordinator, show area grouping, then demonstrate an optional manual trip and assignment/date override.
 3. As collector, open the assigned pickup. Demonstrate a missed pickup with a reason, followed by coordinator rescheduling.
 4. Mark the rescheduled pickup collected.
 5. As centre staff or coordinator, record actual kilograms for the requested materials.
@@ -149,6 +179,10 @@ lib/resident_access.dart               Sign-in/guest gate and account isolation
 lib/connected_app.dart                 Profile gate and role changes
 lib/models/collection.dart             Connected workflow models and validation
 lib/data/collection_repository.dart    Firestore streams and atomic writes
+lib/data/automatic_planning.dart       Free area/date grouping and assignment
+lib/screens/pickup_map_screen.dart     Home pins and foreground collector GPS
+lib/screens/location_picker_screen.dart Home pin selection
+lib/screens/receipt_screen.dart        Measured centre receipt
 lib/screens/connected_home.dart        Role dashboards, trips, team and summaries
 lib/screens/cloud_request_screen.dart  Persistent resident request form
 lib/screens/profile_editor.dart        Saved account/address/location details
@@ -164,7 +198,7 @@ The earlier `app.dart`, `PickupStore` and resident screens support explicit gues
 
 ## Scope boundaries and reference files
 
-Payments, live vehicle tracking, automatic route optimisation, AI classification and sensor hardware are outside this project. Area trips are manually grouped by the coordinator. Location input stores coordinates; maps open externally.
+Payments, live vehicle tracking, automatic route optimisation, AI classification and sensor hardware are outside this project. Area trips use simple automatic area/date grouping, with manual coordinator planning and overrides. Foreground collector GPS and home pins were added at the user’s request; turn-by-turn navigation opens Google Maps. There is no route optimisation or AI model.
 
 - [Project handover and current work](PROJECT_CONTEXT.md)
 - [Firebase setup details](docs/FIREBASE_SETUP.md)

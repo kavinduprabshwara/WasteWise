@@ -1,0 +1,107 @@
+# WasteWise testing plan
+
+## Lecturer feedback
+
+Decision: **Approved**. Keep trip planning simple by grouping requests by area. Add a testing plan with sample pickup data. This plan follows that feedback; automatic routing and live vehicle tracking remain outside scope.
+
+## Purpose
+
+Check that each role can complete its part of the request-to-receipt workflow and that other accounts cannot access or change protected records. Check whether representative users understand the main tasks without help.
+
+## Sample data
+
+The accompanying `sample_pickups.json` contains **10 fictitious pickups** in two sample neighbourhoods within one service area: Fort and Richmond Hill, Galle. There are three sample residents and two collectors. No real collection service or contact is represented.
+
+Dates are offsets from a chosen test reference day. The automated fixture tests use 22 November 2026 for repeatability; choose the current day for a manual session. A requested date is a preference; only scheduled records have a confirmed trip date. The dataset is used by local Flutter tests. It is **not automatically uploaded** to the live database. For a manual demo, create separate sample accounts and enter the relevant records through the app.
+
+| Sample | Area | Initial status | Materials | Bags/boxes | Measured kg |
+| --- | --- | --- | --- | ---: | ---: |
+| sample01 | Fort | Requested | Plastic | 2 | Not received |
+| sample02 | Fort | Requested | Paper | 1 | Not received |
+| sample03 | Richmond Hill | Requested | Cardboard | 3 | Not received |
+| sample04 | Fort | Scheduled | Plastic, Paper | 2 | Not received |
+| sample05 | Richmond Hill | Scheduled | Cardboard | 2 | Not received |
+| sample06 | Fort | Missed | Paper | 1 | Not received |
+| sample07 | Fort | Collected | Plastic, Paper | 2 | Awaiting receipt |
+| sample08 | Richmond Hill | Collected | Cardboard | 2 | Awaiting receipt |
+| sample09 | Fort | Received | Plastic, Paper | 2 | 3.75 |
+| sample10 | Richmond Hill | Received | Cardboard | 3 | 4.00 |
+
+Expected report: **2 received pickups, 7.75 kg total**: Plastic 2.50 kg, Paper 1.25 kg, Cardboard 4.00 kg. Exclude the other eight pickups and all estimated bag counts from measured totals.
+
+## Functional cases
+
+| ID | Task | Expected result |
+| --- | --- | --- |
+| F01 | Open app, use Get started, sign in | Welcome appears first; the account opens its assigned dashboard. |
+| F02 | Register publicly | Account starts as Resident; no public staff-role selector. |
+| F03 | Coordinator creates Collector/Centre accounts | Staff use the same login and see their role dashboard; coordinator remains signed in. |
+| F04 | Resident saves address and requests a pickup | Address is reused; without a collector it remains Requested; with an eligible trip/collector the saved date is confirmed atomically. |
+| F05 | Attach a compact optional image | Image saves with the request and remains after reopening. |
+| F06 | Plan a Fort trip and a Richmond Hill trip | Each automatic or manual trip has one area, collector and collection date. No route optimisation is performed. |
+| F07 | Submit sample01 with an available collector | Reuse the nearest Fort trip within three days or create one on the preferred date. Save a confirmed date/collector atomically; reject a wrong-area/forged assignment. |
+| F08 | Collector opens the trip map | Only accessible homes appear; missing pins are listed honestly; current GPS updates while visible; each home can open Google Maps navigation. |
+| F09 | Mark sample04 Missed with a reason | Reason is saved; request remains open; centre receipt is unavailable. |
+| F10 | Coordinator reschedules sample06 | New assignment/date are recorded with history; collector can act again. |
+| F11 | Mark a scheduled pickup Collected | Centre staff can now record its receipt; preferred bags remain estimates. |
+| F12 | Record measured weights for a collected request | One receipt is saved atomically with status/history; repeat receipt is rejected. |
+| F13 | Open receipt for sample09 | Shows Plastic 2.50 kg, Paper 1.25 kg, total 3.75 kg and receipt date; copy contains those values. |
+| F14 | Check summary with all ten sample pickups | Two receipts, total 7.75 kg, with correct material totals. |
+| F15 | Tap dashboard counts and shortcuts | Opens the matching request filter or the role's Trips/Reports/Team screen. |
+| F16 | Toggle Dark mode and restart | Choice is remembered; mobile/desktop text and actions remain readable. |
+| F17 | Use another resident account / try self-promotion | Cannot read others' records or grant staff access. |
+| F18 | Try invalid weights/status jumps/missing history | Server rejects invalid writes; displayed success follows a confirmed save only. |
+| F19 | Sign out then sign in as another account | Old account screens and data are removed. |
+| F20 | Try invalid form input or a failed connection | Clear error and retry path; no false save confirmation. |
+
+## Test levels and evidence
+
+- **Flutter tests:** forms, role screens at phone/desktop widths, task queues/filters, progress, receipts and summaries using the sample data.
+- **Firestore emulator:** role access, ownership, assignments, same-area scheduling, missed/reschedule, measured weights, atomic history and duplicate receipt prevention. Use a demo project, separate from real accounts.
+- **Live browser:** temporary sample accounts complete the full four-role workflow and optional photo check. Delete those exact test accounts/data afterward.
+- **Android phone:** install the release, check welcome/login, appearance, normal scrolling, maps/gallery and the role workflow using sample accounts. Record observations; do not substitute browser results for device results.
+
+Commands:
+
+```powershell
+flutter analyze
+flutter test
+npm --prefix test/firestore ci
+firebase emulators:exec --only firestore --project demo-wastewise "node test/firestore/rules.test.cjs"
+flutter build web
+flutter build apk --release
+```
+
+## Usability session (to be conducted, not a claimed result)
+
+Ask representative residents and people acting as coordinator, collector and centre staff to try the tasks. Do not coach unless they become stuck. Use sample accounts; record their role, task completion, time, help needed and comments without collecting private credentials.
+
+| Role | Task |
+| --- | --- |
+| Resident | Submit one pickup, find whether its date is confirmed, then find its received weight. |
+| Coordinator | Group two same-area requests into a trip, assign a collector and reschedule a missed request. |
+| Collector | Find an assigned pickup and record collected or missed with a reason. |
+| Centre staff | Find a collected pickup, enter measured weights and check the report. |
+
+Record each task as Completed / Completed with help / Not completed. Aim for main tasks to be completed without help. Any unfinished task, confusing label or wrong expectation becomes a fix and a repeat check. Keep the completed observation sheet as project evidence; do not invent participant feedback.
+
+| Participant code | Role | Task | Result | Time | Help needed | Comment / issue | Retest |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| To record | | | | | | | |
+
+## Acceptance
+
+55 Flutter tests and 31 Firestore security/workflow scenarios currently pass; static analysis is clean. Required tests and analysis must also pass after later changes. The full sample workflow produces correct status/history and received-weight totals. Roles cannot self-promote or access other residents' records. Preferred dates remain unconfirmed until scheduling. Usability issues are recorded and addressed before the final demonstration.
+
+## Additional user requests after proposal approval
+
+The user asked for automatic collector/date assignment on the free Firebase plan, manual staff overrides, in-app home pins and foreground collector GPS. This expands the original implementation without adding automatic route optimisation, an AI model or resident-facing live tracking. Test new submissions with no available collector, a matching trip, a nearby-date trip, concurrent same-area requests and invalid assignments. Check navigation groups cover every pending stop. Human GPS/road-navigation behaviour must be checked on a phone; simulated GPS/tile tests verify UI behaviour only.
+
+## Current recorded results
+
+- 55 Flutter tests passed; static analysis clean.
+- 31 Firestore security/workflow scenarios passed; updated rules deployed.
+- Live temporary-account workflow passed free automatic assignment, persistence, manual trip actions, missed/reschedule, collection, measured receipt, resident updates and report. Zero page errors; four fixture accounts/data cleaned up.
+- Map UI tests used simulated GPS and local placeholder tiles. The multiple-home test verifies two valid home pins plus the changing GPS marker, a missing-pin record and exclusion of another collector’s request. Navigation grouping retains all11 stops.
+- Fresh web/release APK builds passed; Android1.0.0+3 installed/opened on the connected phone. Receipt mobile layout visually inspected.
+- Real moving-phone GPS, Google Maps road navigation and representative-user sessions require human observation. The observation sheet above remains unfilled; no participant feedback is claimed.

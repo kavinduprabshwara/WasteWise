@@ -50,8 +50,16 @@ flutter build web
 flutter build apk --release
 ```
 
-The emulator tests use a demo project. Java 21 is required. The latest checks passed 39 Flutter tests and 23 Firestore security/workflow scenarios; deployed rules match the resident-only registration and coordinator-created staff flow.
+The emulator tests use a demo project. Java 21 is required. The latest checks passed 55 Flutter tests and 31 Firestore security/workflow scenarios; deployed rules match the resident-only registration and coordinator-created staff flow.
 
 After adding plugins, run `flutter pub get` and rebuild. If a generated plugin registrant remains stale, use `flutter clean`, then `flutter pub get` and rebuild; do not manually edit generated registrants.
 
 Live browser checks also passed the four-role pickup/receipt/report workflow and a separate optional-photo persistence check. All temporary accounts/data were cleaned up; no browser page errors occurred.
+
+## Free automatic planning
+
+The user declined a Blaze upgrade. Billing remains disabled; no Cloud Functions were deployed. Planning executes atomically when a request is submitted. Trusted coordinators publish the `collectorRoster`; `automaticPlans` stores shared area/date slots. These collections expose planning data only, not resident details or staff contact information. Existing private trips/requests remain role-protected.
+
+The rules validate the linked plan/trip, eligible collector, permitted date range, owner and atomic history. A public user cannot publish availability, self-promote, modify an existing plan, forge a collector, or change others’ requests. The 31 emulator scenarios include automatic creation/reuse, nearby manual trips, invalid assignments and coordinator overrides.
+
+All new requests read the published roster. Coordinator sign-in backfills it for older Collector accounts; creating a collector publishes it with the staff profile. A request without an available collector remains Requested and is retried when staff are added or the coordinator refreshes automatic plans. No always-on local computer or paid server is needed for new submissions.
