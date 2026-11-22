@@ -16,6 +16,7 @@ class PickupMap extends StatelessWidget {
     this.onGesture,
     this.onTileError,
     this.tileProvider,
+    this.roadLine = const [],
   });
   final MapController controller;
   final List<LatLng> points;
@@ -23,6 +24,7 @@ class PickupMap extends StatelessWidget {
   final ValueChanged<LatLng>? onTap;
   final VoidCallback? onReady, onGesture, onTileError;
   final TileProvider? tileProvider;
+  final List<LatLng> roadLine;
   @override
   Widget build(BuildContext context) => FlutterMap(
     mapController: controller,
@@ -55,27 +57,119 @@ class PickupMap extends StatelessWidget {
         maxNativeZoom: 19,
         errorTileCallback: (_, _, _) => onTileError?.call(),
       ),
+      if (roadLine.length > 1)
+        PolylineLayer(
+          polylines: [
+            Polyline(
+              points: roadLine,
+              color: const Color(0xFF1967D2),
+              strokeWidth: 5,
+              borderColor: Colors.white,
+              borderStrokeWidth: 2,
+            ),
+          ],
+        ),
       MarkerLayer(markers: markers),
+      Align(
+        alignment: Alignment.topRight,
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Material(
+            color: Theme.of(context).colorScheme.surface,
+            elevation: 3,
+            borderRadius: BorderRadius.circular(14),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  key: const Key('map-zoom-in'),
+                  tooltip: 'Zoom in',
+                  onPressed: () => controller.move(
+                    controller.camera.center,
+                    (controller.camera.zoom + 1).clamp(3, 19).toDouble(),
+                  ),
+                  icon: const Icon(Icons.add),
+                ),
+                IconButton(
+                  key: const Key('map-zoom-out'),
+                  tooltip: 'Zoom out',
+                  onPressed: () => controller.move(
+                    controller.camera.center,
+                    (controller.camera.zoom - 1).clamp(3, 19).toDouble(),
+                  ),
+                  icon: const Icon(Icons.remove),
+                ),
+                IconButton(
+                  key: const Key('map-nearby-streets'),
+                  tooltip: 'Nearby streets',
+                  onPressed: () =>
+                      controller.move(controller.camera.center, 16),
+                  icon: const Icon(Icons.zoom_out_map),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
       Align(
         alignment: Alignment.bottomRight,
         child: ColoredBox(
           color: Colors.white,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 250),
-            child: TextButton(
-              style: TextButton.styleFrom(
-                minimumSize: const Size(0, 32),
-                padding: const EdgeInsets.all(5),
-              ),
-              onPressed: () => launchUrl(
-                Uri.parse('https://www.openstreetmap.org/copyright'),
-                mode: LaunchMode.externalApplication,
-              ),
-              child: const Text(
-                '© OpenStreetMap contributors',
-                textAlign: TextAlign.right,
-                style: TextStyle(fontSize: 11, color: Colors.black87),
-              ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextButton(
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(0, 32),
+                    padding: const EdgeInsets.all(5),
+                  ),
+                  onPressed: () => launchUrl(
+                    Uri.parse('https://www.openstreetmap.org/copyright'),
+                    mode: LaunchMode.externalApplication,
+                  ),
+                  child: const Text(
+                    '© OpenStreetMap contributors',
+                    textAlign: TextAlign.right,
+                    style: TextStyle(fontSize: 11, color: Colors.black87),
+                  ),
+                ),
+                if (roadLine.isNotEmpty)
+                  Wrap(
+                    alignment: WrapAlignment.end,
+                    children: [
+                      TextButton(
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(0, 24),
+                          padding: const EdgeInsets.all(4),
+                        ),
+                        onPressed: () => launchUrl(
+                          Uri.parse('https://project-osrm.org'),
+                          mode: LaunchMode.externalApplication,
+                        ),
+                        child: const Text(
+                          'Routing: OSRM',
+                          style: TextStyle(fontSize: 10, color: Colors.black87),
+                        ),
+                      ),
+                      TextButton(
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(0, 24),
+                          padding: const EdgeInsets.all(4),
+                        ),
+                        onPressed: () => launchUrl(
+                          Uri.parse('https://www.openstreetmap.org/fixthemap'),
+                          mode: LaunchMode.externalApplication,
+                        ),
+                        child: const Text(
+                          'Report map issue',
+                          style: TextStyle(fontSize: 10, color: Colors.black87),
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
             ),
           ),
         ),

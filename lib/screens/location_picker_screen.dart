@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../models/collection.dart';
 import '../services/device_location.dart';
 import '../widgets/cloud_widgets.dart';
 import '../widgets/pickup_map.dart';
@@ -38,11 +40,29 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
         selected = point;
         accuracy = position.accuracy;
       });
-      controller.move(point, 18);
+      controller.move(point, 16);
     } catch (error) {
       if (mounted) showFailure(context, error);
     } finally {
       if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> openGoogleMaps() async {
+    final point = selected;
+    if (point == null) return;
+    try {
+      final uri = Uri.https('www.google.com', '/maps/search/', {
+        'api': '1',
+        'query': '${point.latitude},${point.longitude}',
+      });
+      if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+        throw const WorkflowFailure(
+          'Unable to open Google Maps on this device.',
+        );
+      }
+    } catch (error) {
+      if (mounted) showFailure(context, error);
     }
   }
 
@@ -58,7 +78,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const Text(
-                  'Tap the map at the house entrance. Zoom in and adjust the pin before saving.',
+                  'Use + / − to see nearby streets, then tap the house entrance. Check the pin before saving.',
                 ),
                 const SizedBox(height: 10),
                 OutlinedButton.icon(
@@ -68,9 +88,15 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                     busy ? 'Finding your location…' : 'Use my current location',
                   ),
                 ),
+                OutlinedButton.icon(
+                  key: const Key('view-pin-google-maps'),
+                  onPressed: selected == null || busy ? null : openGoogleMaps,
+                  icon: const Icon(Icons.open_in_new),
+                  label: const Text('View in Google Maps'),
+                ),
                 if (accuracy != null)
                   Text(
-                    'GPS accuracy about ${accuracy!.round()} m. Check the home pin before saving.',
+                    'GPS accuracy about ${accuracy!.round()} m. ${accuracy! > 100 ? 'Approximate fix; adjust the pin at the entrance.' : 'Check the home pin before saving.'}',
                     style: const TextStyle(fontSize: 12),
                   ),
                 if (tileError)

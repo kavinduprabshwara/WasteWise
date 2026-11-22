@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:wastewise/services/road_routes.dart';
 import 'package:wastewise/models/collection.dart';
 import 'package:wastewise/screens/pickup_map_screen.dart';
 import 'package:wastewise/services/device_location.dart';
@@ -40,6 +42,19 @@ class SampleGps extends DeviceLocation {
   Future<Position> current() async => at(6.05);
   @override
   Stream<Position> changes() => updates.stream;
+}
+
+class SampleRoadService extends RoadRouteService {
+  @override
+  Future<RoadRoute> route(LatLng origin, List<LatLng> stops) async => RoadRoute(
+    points: [
+      origin,
+      LatLng(origin.latitude + 0.001, origin.longitude),
+      ...stops,
+    ],
+    metres: 1000,
+    seconds: 180,
+  );
 }
 
 void main() {
@@ -123,6 +138,7 @@ void main() {
             user: profile(UserRole.collector),
             location: gps,
             tileProvider: BlankTiles(),
+            routeService: SampleRoadService(),
           ),
         ),
       );
@@ -133,6 +149,18 @@ void main() {
         findsOneWidget,
       );
       expect(find.textContaining('Live GPS'), findsOneWidget);
+      final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
+      final initialZoom = map.mapController!.camera.zoom;
+      await tester.tap(find.byKey(const Key('map-zoom-out')));
+      await tester.pumpAndSettle();
+      expect(map.mapController!.camera.zoom, closeTo(initialZoom - 1, 0.01));
+      await tester.tap(find.byKey(const Key('map-zoom-in')));
+      await tester.pumpAndSettle();
+      expect(map.mapController!.camera.zoom, closeTo(initialZoom, 0.01));
+      await tester.tap(find.byKey(const Key('map-nearby-streets')));
+      await tester.pumpAndSettle();
+      expect(map.mapController!.camera.zoom, 16);
+
       final layer = tester.widget<MarkerLayer>(find.byType(MarkerLayer));
       expect(layer.markers.length, 3);
       expect(layer.markers.last.point.latitude, 6.05);
@@ -148,6 +176,13 @@ void main() {
         6.055,
       );
       expect(find.text('Navigate stops 1–3'), findsOneWidget);
+      expect(find.byType(PolylineLayer), findsNothing);
+      await tester.tap(find.byTooltip('WW-PINNED01, Test Resident, Scheduled'));
+      await tester.pumpAndSettle();
+      expect(find.text('1.0 km · approx. 3 min'), findsOneWidget);
+      final roads = tester.widget<PolylineLayer>(find.byType(PolylineLayer));
+      expect(roads.polylines.single.points.length, 3);
+
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();

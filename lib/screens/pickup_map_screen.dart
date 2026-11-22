@@ -7,6 +7,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../data/collection_repository.dart';
 import '../models/collection.dart';
 import '../services/device_location.dart';
+import '../services/road_routes.dart';
+import '../services/route_preview.dart';
 import '../services/pickup_navigation.dart';
 import '../widgets/cloud_widgets.dart';
 import '../widgets/pickup_map.dart';
@@ -21,6 +23,7 @@ class PickupMapScreen extends StatefulWidget {
     this.title = 'Pickup map',
     this.location = const DeviceLocation(),
     this.tileProvider,
+    this.routeService,
   });
   final CollectionRepository repository;
   final UserProfile user;
@@ -28,6 +31,7 @@ class PickupMapScreen extends StatefulWidget {
   final String title;
   final DeviceLocation location;
   final TileProvider? tileProvider;
+  final RoadRouteService? routeService;
   @override
   State<PickupMapScreen> createState() => _PickupMapScreenState();
 }
@@ -35,6 +39,8 @@ class PickupMapScreen extends StatefulWidget {
 class _PickupMapScreenState extends State<PickupMapScreen>
     with WidgetsBindingObserver {
   final controller = MapController();
+  late final road = RoutePreview(widget.routeService ?? RoadRouteService());
+  List<LatLng?> routeStops = [];
   late final requests = widget.repository.watchRequests(widget.user);
   StreamSubscription<Position>? gps;
   Position? position;
@@ -51,12 +57,19 @@ class _PickupMapScreenState extends State<PickupMapScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    road.addListener(routeChanged);
+  }
+
+  void routeChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     gps?.cancel();
+    road.removeListener(routeChanged);
+    road.dispose();
     controller.dispose();
     super.dispose();
   }
@@ -65,6 +78,7 @@ class _PickupMapScreenState extends State<PickupMapScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     foreground = state == AppLifecycleState.resumed;
     if (!foreground) {
+      road.pause();
       locationGeneration++;
       gps?.cancel();
       gps = null;
@@ -186,6 +200,24 @@ class _PickupMapScreenState extends State<PickupMapScreen>
         final points = located
             .map((r) => pickupPoint(r.latitude, r.longitude)!)
             .toList();
+        final selectedStops = selected != null
+            ? [selected]
+            : groups.isEmpty
+            ? <CollectionRequest>[]
+            : groups[activeGroup];
+        routeStops = selectedStops
+            .map((r) => pickupPoint(r.latitude, r.longitude))
+            .toList();
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && foreground) {
+            road.update(
+              tracking && position != null
+                  ? LatLng(position!.latitude, position!.longitude)
+                  : null,
+              routeStops,
+            );
+          }
+        });
         return SafeArea(
           child: Column(
             children: [
@@ -256,11 +288,74 @@ class _PickupMapScreenState extends State<PickupMapScreen>
                   ],
                 ),
               ),
+              if (routeStops.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 4,
+                  ),
+                  child: Row(
+                    children: [
+                      if (road.loading)
+                        const Padding(
+                          padding: EdgeInsets.only(right: 10),
+                          child: SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        ),
+                      Expanded(
+                        child: Text(
+                          road.loading
+                              ? 'Finding driving route…'
+                              : road.route != null
+                              ? '${(road.route!.metres / 1000).toStringAsFixed(1)} km · approx. ${(road.route!.seconds / 60).ceil()} min${road.route!.offRoadPin ? '\nA pin is off mapped roads; check the final approach.' : ''}'
+                              : road.message ?? 'Driving route',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                      if (road.route != null)
+                        IconButton(
+                          tooltip: 'Show driving route',
+                          onPressed: () {
+                            setState(() => follow = false);
+                            controller.fitCamera(
+                              CameraFit.bounds(
+                                bounds: LatLngBounds.fromPoints(
+                                  road.route!.points,
+                                ),
+                                padding: const EdgeInsets.all(40),
+                                maxZoom: 17,
+                              ),
+                            );
+                          },
+                          icon: const Icon(Icons.alt_route),
+                        ),
+                      if (!road.loading)
+                        IconButton(
+                          tooltip: 'Refresh driving route',
+                          onPressed: () => road.update(
+                            tracking && position != null
+                                ? LatLng(
+                                    position!.latitude,
+                                    position!.longitude,
+                                  )
+                                : null,
+                            routeStops,
+                            force: true,
+                          ),
+                          icon: const Icon(Icons.refresh),
+                        ),
+                    ],
+                  ),
+                ),
               Expanded(
                 child: PickupMap(
                   controller: controller,
                   points: points,
                   tileProvider: widget.tileProvider,
+                  roadLine: road.route?.points ?? const [],
                   onReady: () {
                     ready = true;
                     WidgetsBinding.instance.addPostFrameCallback((_) {
