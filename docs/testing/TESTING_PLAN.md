@@ -91,7 +91,7 @@ Record each task as Completed / Completed with help / Not completed. Aim for mai
 
 ## Acceptance
 
-55 Flutter tests and 31 Firestore security/workflow scenarios currently pass; static analysis is clean. Required tests and analysis must also pass after later changes. The full sample workflow produces correct status/history and received-weight totals. Roles cannot self-promote or access other residents' records. Preferred dates remain unconfirmed until scheduling. Usability issues are recorded and addressed before the final demonstration.
+61 Flutter tests and 31 Firestore security/workflow scenarios currently pass; static analysis is clean. Required tests and analysis must also pass after later changes. The full sample workflow produces correct status/history and received-weight totals. Roles cannot self-promote or access other residents' records. Preferred dates remain unconfirmed until scheduling. Usability issues are recorded and addressed before the final demonstration.
 
 ## Additional user requests after proposal approval
 
@@ -99,7 +99,7 @@ The user asked for automatic collector/date assignment on the free Firebase plan
 
 ## Current recorded results
 
-- 55 Flutter tests passed; static analysis clean.
+- 61 Flutter tests passed; static analysis clean.
 - 31 Firestore security/workflow scenarios passed; updated rules deployed.
 - Live temporary-account workflow passed free automatic assignment, persistence, manual trip actions, missed/reschedule, collection, measured receipt, resident updates and report. Zero page errors; four fixture accounts/data cleaned up.
 - Map UI tests used simulated GPS and local placeholder tiles. The multiple-home test verifies two valid home pins plus the changing GPS marker, a missing-pin record and exclusion of another collector’s request. Navigation grouping retains all11 stops.
@@ -107,3 +107,15 @@ The user asked for automatic collector/date assignment on the free Firebase plan
 - Real moving-phone GPS, Google Maps road navigation and representative-user sessions require human observation. The observation sheet above remains unfilled; no participant feedback is claimed.
 
 Native user check: the owner confirmed that Use my current location places the pin near the correct location. The screenshot displayed approximate GPS accuracy around330m, so the home entrance should still be checked manually. Continuous outdoor movement/navigation and representative-user sessions remain unverified. User also reported sparse road labels and is deciding whether to configure embedded Google Maps; no map provider/billing change has occurred.
+
+
+## Road-route and map-controls checks
+
+- Route geometry: parse the road service’s GeoJSON in longitude/latitude order and render the returned points, distance and duration. An external check using two public sample locations returned a real road route (108 geometry points, approximately2.82km).
+- Missing GPS/home pins: do not query or display an invented route. Address directions through Google Maps remain available.
+- Unavailable/invalid/rate-limited response: show a useful error; never substitute a straight line.
+- Selection races: a late response for the old house cannot replace the newly selected route.
+- Rate control: debounce rapid choices; limit moving-location refreshes. Preserve stop order and all stops across groups.
+- Controls: + / − and Nearby streets change zoom without changing the chosen home pin. Google Maps reference opens the selected point externally.
+
+All61 Flutter tests passed; the routing/map subset was rerun after final attribution layout changes. Existing31 server-rule scenarios remain applicable and unchanged. Real moving-vehicle/household navigation still requires a manual session; the owner’s correct-current-position check alone is not a road-navigation test.

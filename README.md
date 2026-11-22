@@ -40,9 +40,9 @@ An animated welcome screen opens before sign-in. **Get started** opens login, or
 - Firebase web and Android apps, email/password authentication and Firestore are configured.
 - Profiles, requests, area trips, assignments, missed/rescheduled pickups, centre receipts, summaries and coordinator-created staff accounts are implemented.
 - The Android app has been installed and opened on the connected phone. The user created the owner account there and coordinator access has been granted.
-- **55 Flutter tests** and **31 Firestore security/workflow scenarios** passed. Static analysis found no issues. Updated rules are deployed.
+- **61 Flutter tests** and **31 Firestore security/workflow scenarios** passed. Static analysis found no issues. Updated rules are deployed.
 - Animated Welcome, Get started/login and Dark mode persistence passed live browser checks with no page errors. The corrected release APK was installed on the connected phone.
-- Android **1.0.0+3** is installed on the connected phone; fresh APK and web builds pass. Live checks also passed free automatic assignment, the saved home pin/GPS UI (simulated test GPS/tiles), and the measured receipt view.
+- Android **1.0.0+4** is installed on the connected phone; fresh APK and web builds pass. Live checks also passed free automatic assignment, the saved home pin/GPS UI (simulated test GPS/tiles), and the measured receipt view.
 - Live browser checks passed the complete four-role workflow: resident request → scheduling → missed/reschedule → collected → measured receipt → report and live resident updates. A separate check saved an optional photo and verified persistence after refresh. Temporary test accounts/data were removed; no browser page errors occurred.
 - Guest practice mode remains an explicit, session-only exploration option. Signed-in accounts use Firebase.
 
@@ -63,9 +63,18 @@ Collectors are considered available when published from trusted Collector accoun
 - **Profile / Request pickup → Choose home pin on map:** use current location or tap the house entrance, then save. Check GPS accuracy and adjust the pin. Saved profile coordinates are reused for new requests.
 - **Collector overview → Open pickup map** or **Trips → Open trip map:** all accessible saved home pins appear, with a moving GPS marker while the map is open. Pan freely or use My location / Show all homes.
 - Requests without coordinates are listed clearly as **Pin missing** and use address directions; the app does not invent a house position.
+- The map draws an OSRM driving route from current GPS to the selected home or the current group of pending stops, with approximate distance/time. The line uses returned road geometry. It does not show live traffic or generate an optimised stop order.
 - Select a home for directions. Google Maps provides the driving route and turn-by-turn navigation. Trips with many stops open navigation groups of at most four stops, retaining every stop across groups to support mobile browser waypoint limits.
 - WasteWise does not store or share the collector’s GPS in Firestore. It pauses GPS when the map is backgrounded; Google Maps handles its own navigation while open. This does not add resident-facing live vehicle tracking.
 - **Received pickup → View centre receipt:** measured material totals and receipt date, with a Copy receipt action. Pending pickups cannot produce receipts.
+
+The home-pin picker includes **View in Google Maps**, + / − zoom and **Nearby streets** controls. Road/place names depend on the provider’s recorded data; zoom cannot invent missing names. Current location starts with surrounding street context, and approximate GPS fixes are labelled. Tap **Save this home pin**, then **Save profile** to retain the pin for future requests.
+
+Embedded Google Maps was discussed, and the user declined billing/card setup. The app keeps OpenStreetMap maps and external Google Maps links, which need no Maps API key. No billing, paid Maps SDK, Places or Routes API was enabled.
+
+Road routing defaults to the public OSRM service for this non-commercial academic project. It is best-effort, limited to reasonable use, and has no uptime/traffic guarantee. Requests are debounced by 1.1 seconds; moving GPS refreshes only after at least 40 metres and 15 seconds. Set `--dart-define=ROUTING_BASE_URL=...` to an appropriate OSRM-compatible service for later operating use. The current GPS point and selected home coordinates are sent over HTTPS to the route provider to calculate the road path; no user name, email or phone is sent. See the provider’s [usage/privacy details](https://routing.openstreetmap.de/about.html).
+
+Missing pins/GPS or failed/rate-limited route responses show a clear message and leave the Google Maps alternative available. The app never draws an invented straight-line route as a fallback. Late responses from an earlier selection are ignored.
 
 The map uses `flutter_map` with OpenStreetMap tiles, visible attribution, an app-specific User-Agent and built-in normal-view caching. No bulk download/offline-map feature is provided. Change the provider with `--dart-define=MAP_TILE_URL=...` if needed. Map tiles and navigation need internet; public OSM availability is best-effort.
 
