@@ -1,0 +1,239 @@
+{
+  "purpose": "Fictitious, local test data only. Dates are offsets from the test start day. Do not automatically import into the live database.",
+  "serviceArea": "Sample neighbourhoods within Galle",
+  "pickups": [
+    {
+      "id": "sample01",
+      "residentId": "resident-1",
+      "residentName": "Sample Resident 1",
+      "address": "Sample House 1, Fort",
+      "area": "fort",
+      "materials": [
+        "plastic"
+      ],
+      "bags": 2,
+      "status": "requested",
+      "preferredDayOffset": 2,
+      "confirmedDayOffset": null,
+      "collectorId": null,
+      "collectorName": null,
+      "tripId": null,
+      "missedReason": "",
+      "weights": {
+        "plastic": 0,
+        "paper": 0,
+        "cardboard": 0
+      }
+    },
+    {
+      "id": "sample02",
+      "residentId": "resident-2",
+      "residentName": "Sample Resident 2",
+      "address": "Sample House 2, Fort",
+      "area": "fort",
+      "materials": [
+        "paper"
+      ],
+      "bags": 1,
+      "status": "requested",
+      "preferredDayOffset": 2,
+      "confirmedDayOffset": null,
+      "collectorId": null,
+      "collectorName": null,
+      "tripId": null,
+      "missedReason": "",
+      "weights": {
+        "plastic": 0,
+        "paper": 0,
+        "cardboard": 0
+      }
+    },
+    {
+      "id": "sample03",
+      "residentId": "resident-3",
+      "residentName": "Sample Resident 3",
+      "address": "Sample House 3, Richmond Hill",
+      "area": "richmond hill",
+      "materials": [
+        "cardboard"
+      ],
+      "bags": 3,
+      "status": "requested",
+      "preferredDayOffset": 2,
+      "confirmedDayOffset": null,
+      "collectorId": null,
+      "collectorName": null,
+      "tripId": null,
+      "missedReason": "",
+      "weights": {
+        "plastic": 0,
+        "paper": 0,
+        "cardboard": 0
+      }
+    },
+    {
+      "id": "sample04",
+      "residentId": "resident-1",
+      "residentName": "Sample Resident 1",
+      "address": "Sample House 4, Fort",
+      "area": "fort",
+      "materials": [
+        "plastic",
+        "paper"
+      ],
+      "bags": 2,
+      "status": "scheduled",
+      "preferredDayOffset": 2,
+      "confirmedDayOffset": 1,
+      "collectorId": "collector-a",
+      "collectorName": "Sample Collector A",
+      "tripId": "sample-trip-a",
+      "missedReason": "",
+      "weights": {
+        "plastic": 0,
+        "paper": 0,
+        "cardboard": 0
+      }
+    },
+    {
+      "id": "sample05",
+      "residentId": "resident-2",
+      "residentName": "Sample Resident 2",
+      "address": "Sample House 5, Richmond Hill",
+      "area": "richmond hill",
+      "materials": [
+        "cardboard"
+      ],
+      "bags": 2,
+      "status": "scheduled",
+      "preferredDayOffset": 2,
+      "confirmedDayOffset": 1,
+      "collectorId": "collector-b",
+      "collectorName": "Sample Collector B",
+      "tripId": "sample-trip-b",
+      "missedReason": "",
+      "weights": {
+        "plastic": 0,
+        "paper": 0,
+        "cardboard": 0
+      }
+    },
+    {
+      "id": "sample06",
+      "residentId": "resident-3",
+      "residentName": "Sample Resident 3",
+      "address": "Sample House 6, Fort",
+      "area": "fort",
+      "materials": [
+        "paper"
+      ],
+      "bags": 1,
+      "status": "missed",
+      "preferredDayOffset": -2,
+      "confirmedDayOffset": -1,
+      "collectorId": "collector-a",
+      "collectorName": "Sample Collector A",
+      "tripId": "sample-trip-a",
+      "missedReason": "Resident unavailable; awaiting coordinator rescheduling.",
+      "weights": {
+        "plastic": 0,
+        "paper": 0,
+        "cardboard": 0
+      }
+    },
+    {
+      "id": "sample07",
+      "residentId": "resident-1",
+      "residentName": "Sample Resident 1",
+      "address": "Sample House 7, Fort",
+      "area": "fort",
+      "materials": [
+        "plastic",
+        "paper"
+      ],
+      "bags": 2,
+      "status": "collected",
+      "preferredDayOffset": -2,
+      "confirmedDayOffset": -1,
+      "collectorId": "collector-a",
+      "collectorName": "Sample Collector A",
+      "tripId": "sample-trip-a",
+      "missedReason": "",
+      "weights": {
+        "plastic": 0,
+        "paper": 0,
+        "cardboard": 0
+      }
+    },
+    {
+      "id": "sample08",
+      "residentId": "resident-2",
+      "residentName": "Sample Resident 2",
+      "address": "Sample House 8, Richmond Hill",
+      "area": "richmond hill",
+      "materials": [
+        "cardboard"
+      ],
+      "bags": 2,
+      "status": "collected",
+      "preferredDayOffset": -2,
+      "confirmedDayOffset": -1,
+      "collectorId": "collector-b",
+      "collectorName": "Sample Collector B",
+      "tripId": "sample-trip-b",
+      "missedReason": "",
+      "weights": {
+        "plastic": 0,
+        "paper": 0,
+        "cardboard": 0
+      }
+    },
+    {
+      "id": "sample09",
+      "residentId": "resident-3",
+      "residentName": "Sample Resident 3",
+      "address": "Sample House 9, Fort",
+      "area": "fort",
+      "materials": [
+        "plastic",
+        "paper"
+      ],
+      "bags": 2,
+      "status": "received",
+      "preferredDayOffset": -2,
+      "confirmedDayOffset": -1,
+      "collectorId": "collector-a",
+      "collectorName": "Sample Collector A",
+      "tripId": "sample-trip-a",
+      "missedReason": "",
+      "weights": {
+        "plastic": 2.5,
+        "paper": 1.25,
+        "cardboard": 0
+      }
+    },
+    {
+      "id": "sample10",
+      "residentId": "resident-1",
+      "residentName": "Sample Resident 1",
+      "address": "Sample House 10, Richmond Hill",
+      "area": "richmond hill",
+      "materials": [
+        "cardboard"
+      ],
+      "bags": 3,
+      "status": "received",
+      "preferredDayOffset": -2,
+      "confirmedDayOffset": -1,
+      "collectorId": "collector-b",
+      "collectorName": "Sample Collector B",
+      "tripId": "sample-trip-b",
+      "missedReason": "",
+      "weights": {
+        "plastic": 0,
+        "paper": 0,
+        "cardboard": 4.0
+      }
+    }
+  ]
+}

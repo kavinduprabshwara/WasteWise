@@ -35,6 +35,15 @@ function receive(database,id,actor,weights={plastic:2.5,paper:1,cardboard:0}){
  return change(database,id,actor,{status:'received',weights,receivedAt:serverTimestamp()},
   {requestId:id,residentId:'r1',area:'galle',weights,receivedBy:actor,receivedAt:serverTimestamp()});
 }
+function automaticCreate(id,{collector='c1',area='fort',date=tomorrow,preferred=tomorrow,plan=true,trip=true,slot,collectorName,owner='r1'}={}){
+ const slotId=slot||area+'__'+date.toMillis();
+ const name=collectorName||users[collector].name,database=db('r1'),batch=writeBatch(database),event='auto-'+(++sequence);
+ if(trip)batch.set(doc(database,'trips',slotId),{name:'Automatic area trip',area,date,collectorId:collector,collectorName:name,createdBy:'r1',createdAt:serverTimestamp()});
+ if(plan)batch.set(doc(database,'automaticPlans',slotId),{area,date,collectorId:collector,collectorName:name,firstRequestId:id,createdAt:serverTimestamp()});
+ batch.set(doc(database,'requests',id),{...request(owner),area,preferredDate:preferred,status:'scheduled',tripId:slotId,confirmedDate:date,collectorId:collector,collectorName:name,lastEventId:event});
+ batch.set(doc(database,'requests',id,'events',event),{actorId:'r1',actorName:users.r1.name,role:'resident',status:'scheduled',note:'Submitted and automatically scheduled.',at:serverTimestamp()});
+ return batch.commit();
+}
 async function test(name,fn){await fn();passed++;console.log('PASS '+name);}
 
 (async()=>{
@@ -136,6 +145,58 @@ async function test(name,fn){await fn();passed++;console.log('PASS '+name);}
   await assertFails(updateDoc(doc(db('r2'),'profiles','r2'),{role:'collector',updatedAt:serverTimestamp()}));
   await assertSucceeds(updateDoc(doc(db('coord'),'profiles','r2'),{role:'collector',updatedAt:serverTimestamp()}));
   await assertFails(updateDoc(doc(db('coord'),'profiles','coord'),{role:'resident',updatedAt:serverTimestamp()}));
+ });
+ await test('only coordinator publishes the minimal collector roster',async()=>{
+  for(const id of ['c1','c2'])await assertSucceeds(setDoc(doc(db('coord'),'collectorRoster',id),{name:users[id].name,active:true,updatedAt:serverTimestamp()}));
+  await assertFails(setDoc(doc(db('r1'),'collectorRoster','r1'),{name:users.r1.name,active:true,updatedAt:serverTimestamp()}));
+  await assertFails(setDoc(doc(db('coord'),'collectorRoster','centre'),{name:users.centre.name,active:true,updatedAt:serverTimestamp()}));
+  const roster=await getDoc(doc(db('r1'),'collectorRoster','c1'));
+  assert.deepEqual(Object.keys(roster.data()).sort(),['active','name','updatedAt']);
+ });
+ await test('resident auto confirms only an atomically linked trip and plan',async()=>{
+  await assertSucceeds(automaticCreate('auto-first'));
+  const saved=(await getDoc(doc(db('r1'),'requests','auto-first'))).data();
+  assert.equal(saved.status,'scheduled');assert.equal(saved.collectorId,'c1');
+  assert.equal(saved.confirmedDate.toMillis(),tomorrow.toMillis());
+  await assertFails(automaticCreate('auto-no-plan',{area:'missing-plan',plan:false}));
+  await assertFails(automaticCreate('auto-no-trip',{area:'missing-trip',trip:false}));
+ });
+ await test('same-area requests reuse the existing public plan without reading private trips',async()=>{
+  await assertSucceeds(automaticCreate('auto-second',{plan:false,trip:false}));
+  await assertSucceeds(getDoc(doc(db('r1'),'automaticPlans','fort__'+tomorrow.toMillis())));
+  await assertFails(getDoc(doc(db('r1'),'trips','fort__'+tomorrow.toMillis())));
+ });
+ await test('forged collector, name, area, owner and plan identifiers are rejected',async()=>{
+  await assertFails(automaticCreate('auto-bad-role',{area:'bad-role',collector:'centre'}));
+  await assertFails(automaticCreate('auto-bad-name',{area:'bad-name',collectorName:'Forged collector'}));
+  await assertFails(automaticCreate('auto-bad-id',{area:'bad-id',slot:'arbitrary-trip'}));
+  await assertFails(automaticCreate('auto-bad-owner',{area:'bad-owner',owner:'r2'}));
+  await assertFails(automaticCreate('auto-wrong-area',{area:'elsewhere',slot:'fort__'+tomorrow.toMillis(),trip:false,plan:false}));
+ });
+ await test('automatic confirmation cannot jump outside the next three days',async()=>{
+  const later=Timestamp.fromMillis(tomorrow.toMillis()+4*86400000);
+  await assertFails(automaticCreate('auto-too-late',{area:'late',date:later,preferred:tomorrow}));
+ });
+ await test('coordinator can publish a manual trip for nearby-date automatic reuse',async()=>{
+  const date=Timestamp.fromMillis(tomorrow.toMillis()+86400000),area='manual-area',slot=area+'__'+date.toMillis()+'__c2',database=db('coord'),batch=writeBatch(database);
+  batch.set(doc(database,'trips',slot),{name:'Manual area trip',area,date,collectorId:'c2',collectorName:users.c2.name,createdBy:'coord',createdAt:serverTimestamp()});
+  batch.set(doc(database,'automaticPlans',slot),{area,date,collectorId:'c2',collectorName:users.c2.name,firstRequestId:null,createdAt:serverTimestamp()});
+  await assertSucceeds(batch.commit());
+  await assertSucceeds(automaticCreate('auto-nearby',{area,date,preferred:tomorrow,slot,collector:'c2',trip:false,plan:false}));
+ });
+ await test('auto scheduled requests still require the assigned collector and measured centre receipt',async()=>{
+  await assertFails(change(db('c2'),'auto-first','c2',collectFields));
+  await assertSucceeds(change(db('c1'),'auto-first','c1',collectFields));
+  const weights={plastic:2.5,paper:1.25,cardboard:0};
+  await assertSucceeds(change(db('centre'),'auto-first','centre',{status:'received',weights,receivedAt:serverTimestamp()},
+    {requestId:'auto-first',residentId:'r1',area:'fort',weights,receivedBy:'centre',receivedAt:serverTimestamp()}));
+ });
+ await test('coordinator can override an automatic assignment while resident cannot',async()=>{
+  const slot='manual-area__'+(tomorrow.toMillis()+86400000)+'__c2';
+  await assertFails(change(db('r1'),'auto-second','r1',{...scheduleFields,tripId:slot}));
+  const date=Timestamp.fromMillis(tomorrow.toMillis()+86400000),trip='manual-fort',database=db('coord'),batch=writeBatch(database);
+  batch.set(doc(database,'trips',trip),{name:'Override trip',area:'fort',date,collectorId:'c2',collectorName:users.c2.name,createdBy:'coord',createdAt:serverTimestamp()});await batch.commit();
+  await assertSucceeds(change(db('coord'),'auto-second','coord',{...scheduleFields,tripId:trip,collectorId:'c2',collectorName:users.c2.name,confirmedDate:date}));
  });
  console.log(JSON.stringify({passed,projectId,liveProjectTouched:false}));
 })().catch(error=>{console.error(error);process.exitCode=1;}).finally(async()=>{if(env)await env.cleanup();});

@@ -7,6 +7,9 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/cloud_widgets.dart';
 import 'workflow_dialogs.dart';
+import 'receipt_screen.dart';
+import '../services/pickup_navigation.dart';
+import '../widgets/pickup_progress.dart';
 
 class CollectionDetailScreen extends StatefulWidget {
   const CollectionDetailScreen({
@@ -79,9 +82,9 @@ class _CollectionDetailScreenState extends State<CollectionDetailScreen> {
         final receiver = coordinator || widget.user.role == UserRole.centre;
         final explanation = switch (r.status) {
           'requested' =>
-            'Your preferred date is not a confirmed booking. A coordinator needs to review and schedule this request.',
+            'Your preferred date is not a confirmed booking. Waiting for an available collector; a coordinator can also review and schedule this request.',
           'scheduled' =>
-            'The coordinator confirmed ${dateLabel(r.confirmedDate)} and assigned ${r.collectorName}.',
+            'Pickup is confirmed for ${dateLabel(r.confirmedDate)}, assigned to ${r.collectorName}.',
           'missed' =>
             'The pickup was missed and remains open for rescheduling. ${r.missedReason}',
           'collected' =>
@@ -194,6 +197,21 @@ class _CollectionDetailScreenState extends State<CollectionDetailScreen> {
               const SizedBox(height: 16),
             ],
             if (busy) const LinearProgressIndicator(),
+            if (r.status == 'received' && r.receivedAt != null) ...[
+              OutlinedButton.icon(
+                key: const Key('view-centre-receipt'),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => ReceiptScreen(request: r),
+                  ),
+                ),
+                icon: const Icon(Icons.receipt_long_outlined),
+                label: const Text('View centre receipt'),
+              ),
+              const SizedBox(height: 20),
+            ],
+            PickupProgress(request: r),
+            const SizedBox(height: 20),
             Surface(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -231,13 +249,7 @@ class _CollectionDetailScreenState extends State<CollectionDetailScreen> {
                   ],
                   OutlinedButton.icon(
                     onPressed: () => act(() async {
-                      final query = r.latitude != null
-                          ? '${r.latitude},${r.longitude}'
-                          : r.address;
-                      final uri = Uri.https('www.google.com', '/maps/search/', {
-                        'api': '1',
-                        'query': query,
-                      });
+                      final uri = pickupDirections([r]);
                       if (!await launchUrl(
                         uri,
                         mode: LaunchMode.externalApplication,
@@ -248,7 +260,7 @@ class _CollectionDetailScreenState extends State<CollectionDetailScreen> {
                       }
                     }),
                     icon: const Icon(Icons.map_outlined),
-                    label: const Text('Open pickup location in maps'),
+                    label: const Text('Directions to this home'),
                   ),
                   if (r.photo.isNotEmpty) ...[
                     const SizedBox(height: 20),

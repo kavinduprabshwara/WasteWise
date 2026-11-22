@@ -110,7 +110,7 @@ class CollectionCard extends StatelessWidget {
           Text(
             request.confirmedDate == null
                 ? 'Preferred: ${dateLabel(request.preferredDate)}'
-                : 'Confirmed: ${dateLabel(request.confirmedDate)}',
+                : '${request.status == 'missed' ? 'Last scheduled' : 'Confirmed'}: ${dateLabel(request.confirmedDate)}',
           ),
           TextButton(onPressed: onTap, child: const Text('View request')),
         ],

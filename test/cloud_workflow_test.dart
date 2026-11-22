@@ -48,6 +48,8 @@ Map<String, dynamic> requestData(String status) => {
 
 class FakeRepository implements CollectionRepository {
   int submissions = 0;
+  @override
+  Future<int> prepareAutomaticPlanning(UserProfile actor) async => 0;
   int peopleLoads = 0;
   UserRole? provisionedRole;
   String? provisionedEmail;

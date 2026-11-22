@@ -3,6 +3,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/collection.dart';
 import '../services/resident_auth.dart';
+part 'automatic_planning.dart';
 
 class CollectionRepository {
   CollectionRepository({required this.account, FirebaseFirestore? firestore})
@@ -67,7 +68,8 @@ class CollectionRepository {
         password: temporaryPassword,
       );
       created = credential.user!;
-      await profiles.doc(created.uid).set({
+      final staffBatch = db.batch();
+      staffBatch.set(profiles.doc(created.uid), {
         'name': name.trim(),
         'email': email.trim().toLowerCase(),
         'phone': phone.trim(),
@@ -79,6 +81,14 @@ class CollectionRepository {
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       });
+      if (role == UserRole.collector) {
+        staffBatch.set(_roster.doc(created.uid), {
+          'name': name.trim(),
+          'active': true,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+      await staffBatch.commit();
     } catch (error) {
       // Avoid leaving an unusable staff sign-in if its profile could not be saved.
       if (created != null) {
@@ -101,6 +111,13 @@ class CollectionRepository {
         await staffAuth.signOut();
       } finally {
         await secondary.delete();
+      }
+    }
+    if (role == UserRole.collector) {
+      try {
+        await scheduleWaitingRequests(coordinator);
+      } catch (_) {
+        // The staff account is saved; waiting requests retry at coordinator sign-in.
       }
     }
   }
@@ -188,30 +205,7 @@ class CollectionRepository {
     Map<String, dynamic> data,
   ) async {
     validateRequestInput(data);
-    final request = requests.doc();
-    final event = request.collection('events').doc();
-    final batch = db.batch();
-    batch.set(request, {
-      ...data,
-      'residentId': user.id,
-      'residentName': user.name,
-      'phone': user.phone,
-      'status': 'requested',
-      'confirmedDate': null,
-      'collectorId': null,
-      'collectorName': null,
-      'tripId': null,
-      'missedReason': '',
-      'collectedAt': null,
-      'receivedAt': null,
-      'weights': {'plastic': 0.0, 'paper': 0.0, 'cardboard': 0.0},
-      'createdAt': FieldValue.serverTimestamp(),
-      'updatedAt': FieldValue.serverTimestamp(),
-      'lastEventId': event.id,
-    });
-    batch.set(event, _event(user, 'requested', 'Pickup request submitted.'));
-    await batch.commit();
-    return request.id;
+    return createPlannedRequest(user, data);
   }
 
   Future<void> createTrip({
@@ -224,15 +218,40 @@ class CollectionRepository {
     if (collector.role != UserRole.collector) {
       throw const WorkflowFailure('Choose an active collector account.');
     }
-    await trips.add({
+    final normalizedArea = area.trim().toLowerCase();
+    final timestamp = Timestamp.fromDate(date);
+    final ref = trips.doc(
+      automaticSlotId(normalizedArea, timestamp, collector.id),
+    );
+    if ((await ref.get(const GetOptions(source: Source.server))).exists) {
+      throw const WorkflowFailure(
+        'A trip for this area, date and collector already exists. Open it in Trips.',
+      );
+    }
+    await _roster.doc(collector.id).set({
+      'name': collector.name,
+      'active': true,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+    final batch = db.batch();
+    batch.set(ref, {
       'name': name.trim(),
-      'area': area.trim().toLowerCase(),
-      'date': Timestamp.fromDate(date),
+      'area': normalizedArea,
+      'date': timestamp,
       'collectorId': collector.id,
       'collectorName': collector.name,
       'createdBy': coordinator.id,
       'createdAt': FieldValue.serverTimestamp(),
     });
+    batch.set(_plans.doc(ref.id), {
+      'area': normalizedArea,
+      'date': timestamp,
+      'collectorId': collector.id,
+      'collectorName': collector.name,
+      'firstRequestId': null,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    await batch.commit();
   }
 
   Future<void> schedule(
@@ -380,7 +399,24 @@ class CollectionRepository {
     });
   }
 
-  Future<void> changeRole(UserProfile user, UserRole role) => profiles
-      .doc(user.id)
-      .update({'role': role.name, 'updatedAt': FieldValue.serverTimestamp()});
+  Future<int> prepareAutomaticPlanning(UserProfile actor) =>
+      _prepareAutomaticPlanning(actor);
+
+  Future<void> changeRole(UserProfile user, UserRole role) async {
+    final batch = db.batch();
+    batch.update(profiles.doc(user.id), {
+      'role': role.name,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+    if (role == UserRole.collector) {
+      batch.set(_roster.doc(user.id), {
+        'name': user.name,
+        'active': true,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } else {
+      batch.delete(_roster.doc(user.id));
+    }
+    await batch.commit();
+  }
 }

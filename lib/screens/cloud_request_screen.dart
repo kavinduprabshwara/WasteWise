@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
+import '../services/pickup_navigation.dart';
+import 'location_picker_screen.dart';
 import 'package:image_picker/image_picker.dart';
 import '../data/collection_repository.dart';
 import '../models/collection.dart';
@@ -70,6 +73,24 @@ class _CloudRequestScreenState extends State<CloudRequestScreen> {
     }
   }
 
+  Future<void> chooseHomePin() async {
+    final point = await Navigator.of(context).push<LatLng>(
+      MaterialPageRoute(
+        builder: (_) => LocationPickerScreen(
+          initial: pickupPoint(
+            double.tryParse(latitude.text),
+            double.tryParse(longitude.text),
+          ),
+        ),
+      ),
+    );
+    if (point == null || !mounted) return;
+    setState(() {
+      latitude.text = point.latitude.toStringAsFixed(6);
+      longitude.text = point.longitude.toStringAsFixed(6);
+    });
+  }
+
   Future<void> submit() async {
     if (busy || !form.currentState!.validate()) return;
     if (materials.isEmpty) {
@@ -125,7 +146,7 @@ class _CloudRequestScreenState extends State<CloudRequestScreen> {
             const SectionTitle(
               'Get your recyclables ready.',
               subtitle:
-                  'Send your request. A coordinator will confirm the collection date.',
+                  'Send your request. Available trips are assigned automatically; check the saved request for its confirmed date.',
             ),
             Surface(
               child: Column(
@@ -241,6 +262,13 @@ class _CloudRequestScreenState extends State<CloudRequestScreen> {
                     ),
                   ),
                   const SizedBox(height: 20),
+                  OutlinedButton.icon(
+                    key: const Key('choose-home-pin'),
+                    onPressed: busy ? null : chooseHomePin,
+                    icon: const Icon(Icons.add_location_alt_outlined),
+                    label: const Text('Choose home pin on map'),
+                  ),
+                  const SizedBox(height: 12),
                   const Text(
                     'Map coordinates (optional)',
                     style: TextStyle(fontWeight: FontWeight.w700),

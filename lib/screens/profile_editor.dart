@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
+import '../services/pickup_navigation.dart';
+import 'location_picker_screen.dart';
 import '../data/collection_repository.dart';
 import '../models/collection.dart';
 import '../widgets/common.dart';
@@ -42,6 +45,24 @@ class _ProfileEditorState extends State<ProfileEditor> {
       c.dispose();
     }
     super.dispose();
+  }
+
+  Future<void> chooseHomePin() async {
+    final point = await Navigator.of(context).push<LatLng>(
+      MaterialPageRoute(
+        builder: (_) => LocationPickerScreen(
+          initial: pickupPoint(
+            double.tryParse(fields['latitude']!.text),
+            double.tryParse(fields['longitude']!.text),
+          ),
+        ),
+      ),
+    );
+    if (point == null || !mounted) return;
+    setState(() {
+      fields['latitude']!.text = point.latitude.toStringAsFixed(6);
+      fields['longitude']!.text = point.longitude.toStringAsFixed(6);
+    });
   }
 
   Future<void> save() async {
@@ -168,13 +189,20 @@ class _ProfileEditorState extends State<ProfileEditor> {
                     ),
                     const SizedBox(height: 12),
                   ],
+                  OutlinedButton.icon(
+                    key: const Key('choose-home-pin'),
+                    onPressed: busy ? null : chooseHomePin,
+                    icon: const Icon(Icons.add_location_alt_outlined),
+                    label: const Text('Choose home pin on map'),
+                  ),
+                  const SizedBox(height: 12),
                   const Text(
                     'Map location (optional)',
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 8),
                   const Text(
-                    'Copy latitude and longitude from your map pin. Both coordinates are required when adding a location.',
+                    'Choose your home entrance on the map so the collector can find it. Coordinates below can also be entered manually.',
                   ),
                   const SizedBox(height: 12),
                   for (final name in ['latitude', 'longitude']) ...[

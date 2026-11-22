@@ -33,6 +33,52 @@ service cloud.firestore {
       );
       allow delete: if false;
     }
+    function activeCollector(uid,name) {
+      let roster=getAfter(/databases/$(database)/documents/collectorRoster/$(uid)).data;
+      return roster.active==true && getAfter(/databases/$(database)/documents/profiles/$(uid)).data.role=='collector';
+    }
+    function slotIdMatches(id,area,date,collectorId) {
+      let base=area+'__'+string(date.toMillis());
+      return id==base || id==base+'__'+collectorId;
+    }
+    function planRequestMatches(id,p) {
+      let r=getAfter(/databases/$(database)/documents/requests/$(p.firstRequestId)).data;
+      return r.status=='scheduled' && r.tripId==id && r.area==p.area &&
+        r.preferredDate<=p.date && p.date<=r.preferredDate+duration.value(3,'d') && r.confirmedDate==p.date &&
+        r.collectorId==p.collectorId && r.collectorName==p.collectorName &&
+        (coordinator() || (role('resident') && r.residentId==request.auth.uid));
+    }
+    function validAutomaticPlan(id,p) {
+      let t=getAfter(/databases/$(database)/documents/trips/$(id)).data;
+      return p.keys().hasOnly(['area','date','collectorId','collectorName','firstRequestId','createdAt']) &&
+        p.area is string && p.date is timestamp && p.createdAt==request.time &&
+        p.date>=request.time-duration.value(1,'d') && p.date<=request.time+duration.value(91,'d') &&
+        slotIdMatches(id,p.area,p.date,p.collectorId) && activeCollector(p.collectorId,p.collectorName) &&
+        p.collectorName==getAfter(/databases/$(database)/documents/collectorRoster/$(p.collectorId)).data.name &&
+        t.area==p.area && t.date==p.date && t.collectorId==p.collectorId && t.collectorName==p.collectorName &&
+        ((coordinator() && p.firstRequestId==null) || planRequestMatches(id,p));
+    }
+    function automaticAssignment(d) {
+      let p=getAfter(/databases/$(database)/documents/automaticPlans/$(d.tripId)).data;
+      let t=getAfter(/databases/$(database)/documents/trips/$(d.tripId)).data;
+      return d.status=='scheduled' && d.confirmedDate>=d.preferredDate && d.confirmedDate<=d.preferredDate+duration.value(3,'d') &&
+        p.area==d.area && p.date==d.confirmedDate && p.collectorId==d.collectorId && p.collectorName==d.collectorName &&
+        t.area==d.area && t.date==d.confirmedDate && t.collectorId==d.collectorId && t.collectorName==d.collectorName &&
+        slotIdMatches(d.tripId,d.area,d.confirmedDate,d.collectorId) && activeCollector(d.collectorId,d.collectorName);
+    }
+    match /collectorRoster/{uid} {
+      allow read: if signedIn();
+      allow create,update: if coordinator() && request.resource.data.keys().hasOnly(['name','active','updatedAt']) &&
+        request.resource.data.name is string && request.resource.data.name.size()>=2 && request.resource.data.name.size()<=80 &&
+        request.resource.data.active==true && request.resource.data.updatedAt==request.time &&
+        getAfter(/databases/$(database)/documents/profiles/$(uid)).data.role=='collector';
+      allow delete: if coordinator();
+    }
+    match /automaticPlans/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn() && validAutomaticPlan(id,request.resource.data);
+      allow update,delete: if false;
+    }
     function canRead(d) {
       return signedIn() && (coordinator() ||
         (role('resident') && d.residentId == request.auth.uid) ||
@@ -65,7 +111,7 @@ service cloud.firestore {
         d.status in ['requested','scheduled','collected','missed','received'] && weights(d) && d.updatedAt == request.time;
     }
     function schedule(d) {
-      let trip=get(/databases/$(database)/documents/trips/$(d.tripId)).data;
+      let trip=getAfter(/databases/$(database)/documents/trips/$(d.tripId)).data;
       return coordinator() && resource.data.status in ['requested','missed','scheduled'] && d.status=='scheduled' &&
         d.diff(resource.data).affectedKeys().hasOnly(['status','tripId','collectorId','collectorName','confirmedDate','missedReason','updatedAt','lastEventId']) &&
         d.confirmedDate==trip.date && d.collectorId==trip.collectorId && d.collectorName==trip.collectorName && d.area==trip.area && d.missedReason=='' &&
@@ -89,11 +135,13 @@ service cloud.firestore {
       allow read: if canRead(resource.data);
       allow create: if role('resident') && validRequest(request.resource.data) && audit(id,request.resource.data) &&
         request.resource.data.residentId==request.auth.uid && request.resource.data.residentName==profile().name && request.resource.data.phone==profile().phone &&
-        request.resource.data.status=='requested' && request.resource.data.createdAt==request.time &&
+        request.resource.data.createdAt==request.time &&
         request.resource.data.preferredDate>=request.time-duration.value(1,'d') && request.resource.data.preferredDate<=request.time+duration.value(91,'d') &&
-        request.resource.data.confirmedDate==null && request.resource.data.collectorId==null && request.resource.data.collectorName==null && request.resource.data.tripId==null &&
         request.resource.data.collectedAt==null && request.resource.data.receivedAt==null && request.resource.data.missedReason=='' &&
-        request.resource.data.weights.plastic+request.resource.data.weights.paper+request.resource.data.weights.cardboard==0;
+        request.resource.data.weights.plastic+request.resource.data.weights.paper+request.resource.data.weights.cardboard==0 && (
+          (request.resource.data.status=='requested' && request.resource.data.confirmedDate==null && request.resource.data.collectorId==null && request.resource.data.collectorName==null && request.resource.data.tripId==null) ||
+          automaticAssignment(request.resource.data)
+        );
       allow update: if signedIn() && validRequest(request.resource.data) && audit(id,request.resource.data) &&
         (schedule(request.resource.data) || collect(request.resource.data) || receive(id,request.resource.data));
       allow delete: if false;
@@ -108,16 +156,22 @@ service cloud.firestore {
         allow update,delete: if false;
       }
     }
+    function residentAutomaticTrip(id,t) {
+      let p=getAfter(/databases/$(database)/documents/automaticPlans/$(id)).data;
+      return role('resident') && t.keys().hasOnly(['name','area','date','collectorId','collectorName','createdBy','createdAt']) &&
+        t.name is string && t.name.size()>0 && t.name.size()<=80 && t.createdBy==request.auth.uid && t.createdAt==request.time &&
+        validAutomaticPlan(id,p);
+    }
     match /trips/{id} {
       allow read: if coordinator() || (role('collector') && resource.data.collectorId==request.auth.uid);
-      allow create: if coordinator() && request.resource.data.keys().hasAll(['name','area','date','collectorId','collectorName','createdBy','createdAt']) &&
+      allow create: if residentAutomaticTrip(id,request.resource.data) || (coordinator() && request.resource.data.keys().hasAll(['name','area','date','collectorId','collectorName','createdBy','createdAt']) &&
         request.resource.data.keys().hasOnly(['name','area','date','collectorId','collectorName','createdBy','createdAt']) &&
         request.resource.data.name is string && request.resource.data.name.size()>0 && request.resource.data.name.size()<=80 &&
         request.resource.data.area is string && request.resource.data.area.size()>0 && request.resource.data.area.size()<=60 &&
         request.resource.data.date is timestamp && request.resource.data.date>=request.time-duration.value(1,'d') && request.resource.data.date<=request.time+duration.value(91,'d') &&
         request.resource.data.createdBy==request.auth.uid && request.resource.data.createdAt==request.time &&
         get(/databases/$(database)/documents/profiles/$(request.resource.data.collectorId)).data.role=='collector' &&
-        request.resource.data.collectorName==get(/databases/$(database)/documents/profiles/$(request.resource.data.collectorId)).data.name;
+        request.resource.data.collectorName==get(/databases/$(database)/documents/profiles/$(request.resource.data.collectorId)).data.name);
       allow update,delete: if false;
     }
     match /receipts/{id} {

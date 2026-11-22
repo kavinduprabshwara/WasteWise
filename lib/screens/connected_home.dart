@@ -2,13 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../data/collection_repository.dart';
 import '../models/collection.dart';
-import '../theme.dart';
+import '../widgets/dashboard_overview.dart';
 import '../widgets/common.dart';
 import '../widgets/cloud_widgets.dart';
 import 'cloud_request_screen.dart';
 import 'collection_detail_screen.dart';
 import 'profile_editor.dart';
 import 'settings_screen.dart';
+import 'pickup_map_screen.dart';
 import 'workflow_dialogs.dart';
 
 class ConnectedHome extends StatefulWidget {
@@ -32,6 +33,19 @@ class _ConnectedHomeState extends State<ConnectedHome> {
   String search = '';
   String? tripId;
   bool working = false;
+  @override
+  void initState() {
+    super.initState();
+    if (widget.user.role == UserRole.coordinator) {
+      widget.repository.prepareAutomaticPlanning(widget.user).catchError((
+        Object error,
+      ) {
+        if (mounted) showFailure(context, error);
+        return 0;
+      });
+    }
+  }
+
   List<String> get tabs => [
     'Overview',
     'Requests',
@@ -83,7 +97,9 @@ class _ConnectedHomeState extends State<ConnectedHome> {
     setState(() => page = tabs.indexOf('Requests'));
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('Pickup request saved. A coordinator will review it.'),
+        content: Text(
+          'Pickup request saved. Open its details for the confirmed date and collector.',
+        ),
       ),
     );
     await Navigator.of(context).push(
@@ -223,116 +239,24 @@ class _ConnectedHomeState extends State<ConnectedHome> {
       );
     },
   );
-  Widget overview(List<CollectionRequest> all) => PageBody(
-    children: [
-      Text(
-        widget.user.role.label.toUpperCase(),
-        style: TextStyle(
-          fontSize: 12,
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 1.5,
-        ),
+  Widget overview(List<CollectionRequest> all) => DashboardOverview(
+    user: widget.user,
+    requests: all,
+    onOpen: detail,
+    onFilter: (value) => setState(() {
+      status = value;
+      tripId = null;
+      search = '';
+      page = tabs.indexOf('Requests');
+    }),
+    onNavigate: (label) => setState(() => page = tabs.indexOf(label)),
+    onNewRequest: newRequest,
+    onMap: () => Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            PickupMapScreen(repository: widget.repository, user: widget.user),
       ),
-      const SizedBox(height: 10),
-      SectionTitle(
-        'Hello, ${widget.user.name}.',
-        subtitle: widget.user.role == UserRole.resident
-            ? 'Give your sorted recyclables a clear next step.'
-            : 'Keep requests, trips and centre handovers in one place.',
-      ),
-      if (widget.user.role == UserRole.resident) ...[
-        Surface(
-          color: Palette.forest,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Sorted at home.\nReady for pickup.',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 30,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Plastic, paper and cardboard — send a request and follow its confirmed date and status.',
-                style: TextStyle(color: Colors.white, height: 1.6),
-              ),
-              const SizedBox(height: 20),
-              FilledButton.icon(
-                key: const Key('connected-request'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: Palette.mint,
-                  foregroundColor: Palette.forest,
-                ),
-                onPressed: newRequest,
-                icon: const Icon(Icons.add),
-                label: const Text('Request pickup'),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 24),
-      ],
-      Wrap(
-        spacing: 12,
-        runSpacing: 12,
-        children: [
-          for (final s in [
-            'requested',
-            'scheduled',
-            'missed',
-            'collected',
-            'received',
-          ])
-            SizedBox(
-              width: 160,
-              child: Surface(
-                padding: const EdgeInsets.all(18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${all.where((r) => r.status == s).length}',
-                      style: const TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    Text(titleCase(s)),
-                  ],
-                ),
-              ),
-            ),
-        ],
-      ),
-      const SizedBox(height: 28),
-      const SectionTitle(
-        'Recent activity',
-        subtitle:
-            'Requests are saved to your account. Collection dates change only after coordinator confirmation.',
-      ),
-      if (all.isEmpty) const Surface(child: Text('No pickup requests yet.')),
-      for (final request
-          in (List<CollectionRequest>.from(all)..sort(
-                (a, b) => (b.updatedAt ?? DateTime(2000)).compareTo(
-                  a.updatedAt ?? DateTime(2000),
-                ),
-              ))
-              .take(4))
-        CollectionCard(request: request, onTap: () => detail(request)),
-      const SizedBox(height: 16),
-      Text(
-        'Academic project for one sample service area. Physical collection operations require an operating collection partner.',
-        style: TextStyle(
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-          fontSize: 12,
-          height: 1.5,
-        ),
-      ),
-    ],
+    ),
   );
   Widget requestList(List<CollectionRequest> all) {
     final filtered = all
@@ -432,6 +356,25 @@ class TripsPanel extends StatefulWidget {
 class _TripsPanelState extends State<TripsPanel> {
   late var trips = widget.repository.watchTrips(widget.user);
   bool busy = false;
+  Future<void> refreshAutomaticPlans() async {
+    if (busy) return;
+    setState(() => busy = true);
+    try {
+      final count = await widget.repository.prepareAutomaticPlanning(
+        widget.user,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$count waiting pickups scheduled.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) showFailure(context, error);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
   Future<void> create() async {
     setState(() => busy = true);
     try {
@@ -457,13 +400,19 @@ class _TripsPanelState extends State<TripsPanel> {
       const SectionTitle(
         'Area trips',
         subtitle:
-            'Group pickups by area, collection date and assigned collector.',
+            'Requests are grouped automatically by area and date. Staff can also plan trips or change a pickup assignment.',
       ),
       if (widget.user.role == UserRole.coordinator) ...[
         FilledButton.icon(
           onPressed: busy ? null : create,
           icon: const Icon(Icons.add_road),
           label: Text(busy ? 'Loading collectors…' : 'Plan trip'),
+        ),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: busy ? null : refreshAutomaticPlans,
+          icon: const Icon(Icons.refresh),
+          label: const Text('Refresh automatic plans'),
         ),
         const SizedBox(height: 20),
       ],
@@ -510,6 +459,20 @@ class _TripsPanelState extends State<TripsPanel> {
                         const SizedBox(height: 8),
                         Text(
                           '${widget.requests.where((r) => r.tripId == trip.id).length} assigned requests · ${widget.requests.where((r) => r.tripId == trip.id && r.status == 'scheduled').length} awaiting pickup',
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => PickupMapScreen(
+                                repository: widget.repository,
+                                user: widget.user,
+                                tripId: trip.id,
+                                title: trip.name,
+                              ),
+                            ),
+                          ),
+                          icon: const Icon(Icons.map_outlined),
+                          label: const Text('Open trip map'),
                         ),
                         TextButton(
                           onPressed: () => widget.onOpen(trip.id),
