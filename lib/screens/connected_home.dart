@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../data/collection_repository.dart';
 import '../models/collection.dart';
 import '../widgets/dashboard_overview.dart';
+import '../widgets/start_route_button.dart';
 import '../widgets/common.dart';
 import '../widgets/cloud_widgets.dart';
 import 'cloud_request_screen.dart';
@@ -460,6 +461,12 @@ class _TripsPanelState extends State<TripsPanel> {
                         Text(
                           '${widget.requests.where((r) => r.tripId == trip.id).length} assigned requests · ${widget.requests.where((r) => r.tripId == trip.id && r.status == 'scheduled').length} awaiting pickup',
                         ),
+                        if (widget.user.role == UserRole.collector)
+                          StartRouteButton(
+                            user: widget.user,
+                            requests: widget.requests,
+                            tripId: trip.id,
+                          ),
                         OutlinedButton.icon(
                           onPressed: () => Navigator.of(context).push(
                             MaterialPageRoute<void>(

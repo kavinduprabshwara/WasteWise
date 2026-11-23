@@ -3,13 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../data/collection_repository.dart';
 import '../models/collection.dart';
 import '../services/device_location.dart';
 import '../services/road_routes.dart';
 import '../services/route_preview.dart';
 import '../services/pickup_navigation.dart';
+import '../services/google_maps_launcher.dart';
+import '../widgets/start_route_button.dart';
 import '../widgets/cloud_widgets.dart';
 import '../widgets/pickup_map.dart';
 import 'collection_detail_screen.dart';
@@ -50,9 +51,9 @@ class _PickupMapScreenState extends State<PickupMapScreen>
       follow = false,
       ready = false,
       tileError = false;
-  int group = 0;
+  String? routeTripKey;
   int locationGeneration = 0;
-  bool foreground = true, trackingRequested = false;
+  bool foreground = true, trackingRequested = false, fitNextRoute = true;
   @override
   void initState() {
     super.initState();
@@ -61,7 +62,22 @@ class _PickupMapScreenState extends State<PickupMapScreen>
   }
 
   void routeChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    if (ready && fitNextRoute && road.route != null) {
+      fitNextRoute = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !foreground || road.route == null) return;
+        follow = false;
+        controller.fitCamera(
+          CameraFit.bounds(
+            bounds: LatLngBounds.fromPoints(road.route!.points),
+            padding: const EdgeInsets.all(48),
+            maxZoom: 17,
+          ),
+        );
+      });
+    }
   }
 
   @override
@@ -107,7 +123,7 @@ class _PickupMapScreenState extends State<PickupMapScreen>
     }
   }
 
-  Future<void> startGps() async {
+  Future<void> startGps({bool followLocation = true}) async {
     if (locating || !foreground) return;
     trackingRequested = true;
     final generation = ++locationGeneration;
@@ -120,7 +136,7 @@ class _PickupMapScreenState extends State<PickupMapScreen>
       if (!mounted || !foreground || generation != locationGeneration) return;
       setState(() {
         tracking = true;
-        follow = true;
+        follow = followLocation;
       });
       updatePosition(current);
       await gps?.cancel();
@@ -153,10 +169,7 @@ class _PickupMapScreenState extends State<PickupMapScreen>
 
   Future<void> navigate(List<CollectionRequest> stops) async {
     try {
-      if (!await launchUrl(
-        pickupDirections(stops),
-        mode: LaunchMode.externalApplication,
-      )) {
+      if (!await const GoogleMapsLauncher().open(pickupDirections(stops))) {
         throw const WorkflowFailure(
           'Unable to open Google Maps navigation on this device.',
         );
@@ -192,19 +205,19 @@ class _PickupMapScreenState extends State<PickupMapScreen>
             .where((r) => pickupPoint(r.latitude, r.longitude) != null)
             .toList();
         final scheduled = all.where((r) => r.status == 'scheduled').toList();
-        final groups = navigationGroups(scheduled);
-        final activeGroup = groups.isEmpty
-            ? 0
-            : group.clamp(0, groups.length - 1);
+        final trips = routeTrips(pendingRouteStops(widget.user, all));
+        final activeTrip = trips.containsKey(routeTripKey)
+            ? routeTripKey
+            : trips.keys.firstOrNull;
+        final tripStops = trips[activeTrip] ?? <CollectionRequest>[];
+        final pinnedStops = tripStops
+            .where((r) => pickupPoint(r.latitude, r.longitude) != null)
+            .toList();
         final selected = all.where((r) => r.id == selectedId).firstOrNull;
         final points = located
             .map((r) => pickupPoint(r.latitude, r.longitude)!)
             .toList();
-        final selectedStops = selected != null
-            ? [selected]
-            : groups.isEmpty
-            ? <CollectionRequest>[]
-            : groups[activeGroup];
+        final selectedStops = selected != null ? [selected] : pinnedStops;
         routeStops = selectedStops
             .map((r) => pickupPoint(r.latitude, r.longitude))
             .toList();
@@ -228,6 +241,33 @@ class _PickupMapScreenState extends State<PickupMapScreen>
                   children: [
                     Text(
                       '${located.length} home pins · ${scheduled.length} awaiting pickup',
+                    ),
+                    if (widget.tripId == null && trips.length > 1)
+                      DropdownButton<String>(
+                        isExpanded: true,
+                        value: activeTrip,
+                        items: [
+                          for (final entry in trips.entries)
+                            DropdownMenuItem(
+                              value: entry.key,
+                              child: Text(
+                                '${titleCase(entry.value.first.area)} · ${dateLabel(entry.value.first.confirmedDate)} · ${entry.value.length} stops',
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                        onChanged: (value) => setState(() {
+                          routeTripKey = value;
+                          fitNextRoute = true;
+                          selectedId = null;
+                          follow = false;
+                        }),
+                      ),
+                    Text(
+                      selected != null
+                          ? 'Selected home route'
+                          : 'Trip route · ${pinnedStops.length} pinned homes${pinnedStops.length < tripStops.length ? ' · ${tripStops.length - pinnedStops.length} unpinned pickups excluded from road preview' : ''}',
+                      style: const TextStyle(fontSize: 12),
                     ),
                     if (located.length < all.length)
                       Text(
@@ -258,6 +298,16 @@ class _PickupMapScreenState extends State<PickupMapScreen>
                     Wrap(
                       spacing: 8,
                       children: [
+                        if (selected != null)
+                          TextButton.icon(
+                            onPressed: () => setState(() {
+                              selectedId = null;
+                              fitNextRoute = true;
+                              follow = false;
+                            }),
+                            icon: const Icon(Icons.route),
+                            label: const Text('Show trip route'),
+                          ),
                         TextButton.icon(
                           onPressed: locating ? null : startGps,
                           icon: const Icon(Icons.my_location),
@@ -361,11 +411,14 @@ class _PickupMapScreenState extends State<PickupMapScreen>
                     WidgetsBinding.instance.addPostFrameCallback((_) {
                       if (mounted) {
                         setState(() {});
-                        if (widget.user.role == UserRole.collector) startGps();
+                        if (widget.user.role == UserRole.collector) {
+                          startGps(followLocation: false);
+                        }
                       }
                     });
                   },
                   onGesture: () {
+                    fitNextRoute = false;
                     if (follow && mounted) setState(() => follow = false);
                   },
                   onTileError: () {
@@ -382,7 +435,18 @@ class _PickupMapScreenState extends State<PickupMapScreen>
                         label:
                             '${request.reference}, ${request.residentName}, ${request.statusLabel}',
                         selected: request.id == selectedId,
-                        onTap: () => setState(() => selectedId = request.id),
+                        stopNumber:
+                            pinnedStops.indexWhere((r) => r.id == request.id) <
+                                0
+                            ? null
+                            : pinnedStops.indexWhere(
+                                    (r) => r.id == request.id,
+                                  ) +
+                                  1,
+                        onTap: () => setState(() {
+                          selectedId = request.id;
+                          fitNextRoute = true;
+                        }),
                       ),
                     if (position != null)
                       Marker(
@@ -407,32 +471,19 @@ class _PickupMapScreenState extends State<PickupMapScreen>
                   ],
                 ),
               ),
-              if (groups.isNotEmpty)
+              if (tripStops.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
                     vertical: 6,
                   ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: FilledButton.icon(
-                          onPressed: () => navigate(groups[activeGroup]),
-                          icon: const Icon(Icons.navigation_outlined),
-                          label: Text(
-                            'Navigate stops ${activeGroup * 4 + 1}–${activeGroup * 4 + groups[activeGroup].length}',
-                          ),
-                        ),
-                      ),
-                      if (groups.length > 1)
-                        IconButton(
-                          tooltip: 'Next navigation group',
-                          onPressed: () => setState(
-                            () => group = (activeGroup + 1) % groups.length,
-                          ),
-                          icon: const Icon(Icons.skip_next),
-                        ),
-                    ],
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: StartRouteButton(
+                      user: widget.user,
+                      requests: tripStops,
+                      tripId: widget.tripId,
+                    ),
                   ),
                 ),
               SizedBox(

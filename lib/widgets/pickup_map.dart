@@ -183,6 +183,7 @@ Marker homeMarker(
   VoidCallback? onTap,
   String label = 'Home location',
   bool selected = false,
+  int? stopNumber,
 }) => Marker(
   point: point,
   width: 48,
@@ -191,10 +192,27 @@ Marker homeMarker(
   child: IconButton(
     tooltip: label,
     onPressed: onTap,
-    icon: Icon(
-      Icons.location_on,
-      size: selected ? 46 : 38,
-      color: selected ? const Color(0xFF154C3A) : const Color(0xFFAD432D),
+    icon: Stack(
+      alignment: Alignment.center,
+      children: [
+        Icon(
+          Icons.location_on,
+          size: selected ? 46 : 38,
+          color: selected ? const Color(0xFF154C3A) : const Color(0xFFAD432D),
+        ),
+        if (stopNumber != null)
+          Positioned(
+            top: selected ? 6 : 3,
+            child: Text(
+              '$stopNumber',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+      ],
     ),
   ),
 );

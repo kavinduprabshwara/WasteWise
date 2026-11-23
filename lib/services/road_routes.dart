@@ -28,11 +28,53 @@ class RoadRouteService {
   final http.Client _client;
   final String _baseUrl;
 
+  int _generation = 0;
+  void cancelPending() => _generation++;
+
   Future<RoadRoute> route(LatLng origin, List<LatLng> stops) async {
-    if (stops.isEmpty || stops.length > 4) {
-      throw const WorkflowFailure(
-        'Choose up to four home pins for this route group.',
+    if (stops.isEmpty) throw const WorkflowFailure('No home pins to route.');
+    final generation = ++_generation;
+    final points = <LatLng>[];
+    var metres = 0.0, seconds = 0.0;
+    var offRoad = false;
+    var start = origin;
+    // Small sequential provider requests; all returned segments share an endpoint.
+    for (var offset = 0; offset < stops.length; offset += 90) {
+      if (offset > 0) {
+        await Future<void>.delayed(const Duration(milliseconds: 1100));
+      }
+      if (generation != _generation) {
+        throw const WorkflowFailure('Route cancelled.');
+      }
+      final part = await _segment(
+        start,
+        stops.sublist(offset, (offset + 90).clamp(0, stops.length)),
       );
+      if (generation != _generation) {
+        throw const WorkflowFailure('Route cancelled.');
+      }
+      if (points.isNotEmpty && points.last != part.points.first) {
+        throw const WorkflowFailure(
+          'Route sections could not be joined on the road. Retry or use Google Maps.',
+        );
+      }
+      points.addAll(points.isEmpty ? part.points : part.points.skip(1));
+      metres += part.metres;
+      seconds += part.seconds;
+      offRoad = offRoad || part.offRoadPin;
+      start = part.points.last;
+    }
+    return RoadRoute(
+      points: points,
+      metres: metres,
+      seconds: seconds,
+      offRoadPin: offRoad,
+    );
+  }
+
+  Future<RoadRoute> _segment(LatLng origin, List<LatLng> stops) async {
+    if (stops.isEmpty || stops.length > 90) {
+      throw const WorkflowFailure('Unable to build this road-route section.');
     }
     final coordinates = [
       origin,
@@ -120,5 +162,8 @@ class RoadRouteService {
     }
   }
 
-  void close() => _client.close();
+  void close() {
+    cancelPending();
+    _client.close();
+  }
 }

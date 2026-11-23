@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
+import '../services/google_maps_launcher.dart';
 import '../data/collection_repository.dart';
 import '../models/collection.dart';
 import '../theme.dart';
@@ -250,10 +250,7 @@ class _CollectionDetailScreenState extends State<CollectionDetailScreen> {
                   OutlinedButton.icon(
                     onPressed: () => act(() async {
                       final uri = pickupDirections([r]);
-                      if (!await launchUrl(
-                        uri,
-                        mode: LaunchMode.externalApplication,
-                      )) {
+                      if (!await const GoogleMapsLauncher().open(uri)) {
                         throw const WorkflowFailure(
                           'Unable to open maps on this device.',
                         );

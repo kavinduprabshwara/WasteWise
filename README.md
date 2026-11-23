@@ -8,7 +8,7 @@ A Flutter Android app and web dashboard for coordinating recyclable pickups.
 
 ## සරල පැහැදිලි කිරීම
 
-WasteWise එකෙන් නිවසේ වෙන් කරලා තියෙන plastic, paper සහ cardboard එකතු කරන්න request එකක් යවන්න පුළුවන්. Coordinator කෙනෙක් ඒකට දිනයක් සහ collector කෙනෙක් පවරනවා. Collector pickup එක collected හෝ missed ලෙස සටහන් කරනවා. Recycling centre එකට ලැබුණාම staff කෙනෙක් ඇත්තටම මැනපු බර දාලා receipt එක සටහන් කරනවා. Resident කෙනාට මේ ප්‍රගතිය account එකෙන් බලන්න පුළුවන්.
+WasteWise එකෙන් නිවසේ වෙන් කරලා තියෙන plastic, paper සහ cardboard එකතු කරන්න request එකක් යවන්න පුළුවන්. System එක area සහ preferred date අනුව trip එකක් සහ collector කෙනෙක් ස්වයංක්‍රීයව පවරනවා. Coordinator කෙනෙකුට ඒවා වෙනස් කරන්නත් පුළුවන්. Collector pickup එක collected හෝ missed ලෙස සටහන් කරනවා. Recycling centre එකට ලැබුණාම staff කෙනෙක් ඇත්තටම මැනපු බර දාලා receipt එක සටහන් කරනවා. Resident කෙනාට මේ ප්‍රගතිය account එකෙන් බලන්න පුළුවන්.
 
 This is an academic system for one operator, one recycling centre and a sample service area. Its software records real account/data changes in Firebase. Physical collections require an operating collection partner; the project does not claim that a service is already operating.
 
@@ -40,9 +40,9 @@ An animated welcome screen opens before sign-in. **Get started** opens login, or
 - Firebase web and Android apps, email/password authentication and Firestore are configured.
 - Profiles, requests, area trips, assignments, missed/rescheduled pickups, centre receipts, summaries and coordinator-created staff accounts are implemented.
 - The Android app has been installed and opened on the connected phone. The user created the owner account there and coordinator access has been granted.
-- **61 Flutter tests** and **31 Firestore security/workflow scenarios** passed. Static analysis found no issues. Updated rules are deployed.
+- **74 Flutter tests** and **31 Firestore security/workflow scenarios** passed. Static analysis found no issues. Updated rules are deployed.
 - Animated Welcome, Get started/login and Dark mode persistence passed live browser checks with no page errors. The corrected release APK was installed on the connected phone.
-- Android **1.0.0+4** is installed on the connected phone; fresh APK and web builds pass. Live checks also passed free automatic assignment, the saved home pin/GPS UI (simulated test GPS/tiles), and the measured receipt view.
+- Android **1.0.0+5** APK and fresh web output are built. The last observed phone installation is **1.0.0+4**; installing the new APK is pending because the phone is currently disconnected. Live checks also passed free automatic assignment, the saved home pin/GPS UI (simulated test GPS/tiles), and the measured receipt view.
 - Live browser checks passed the complete four-role workflow: resident request → scheduling → missed/reschedule → collected → measured receipt → report and live resident updates. A separate check saved an optional photo and verified persistence after refresh. Temporary test accounts/data were removed; no browser page errors occurred.
 - Guest practice mode remains an explicit, session-only exploration option. Signed-in accounts use Firebase.
 
@@ -63,18 +63,20 @@ Collectors are considered available when published from trusted Collector accoun
 - **Profile / Request pickup → Choose home pin on map:** use current location or tap the house entrance, then save. Check GPS accuracy and adjust the pin. Saved profile coordinates are reused for new requests.
 - **Collector overview → Open pickup map** or **Trips → Open trip map:** all accessible saved home pins appear, with a moving GPS marker while the map is open. Pan freely or use My location / Show all homes.
 - Requests without coordinates are listed clearly as **Pin missing** and use address directions; the app does not invent a house position.
-- The map draws an OSRM driving route from current GPS to the selected home or the current group of pending stops, with approximate distance/time. The line uses returned road geometry. It does not show live traffic or generate an optimised stop order.
-- Select a home for directions. Google Maps provides the driving route and turn-by-turn navigation. Trips with many stops open navigation groups of at most four stops, retaining every stop across groups to support mobile browser waypoint limits.
+- The map shows numbered home pins and an OSRM road route through **all pinned pending homes in the selected trip**, with approximate distance/time. The initial view fits the full route. For several trips, select the area/date; their pins remain visible. Select one home to preview its approach, then use **Show trip route** to restore the whole trip. Missing pins are explicitly excluded from the road preview. The line uses returned road geometry, without live traffic or an optimised stop order.
+- **Collector overview / Trips / pickup map → Start route:** opens Google Maps from the current location through the selected trip’s pending pickups. If several trips exist, choose one first. Android targets the installed Google Maps app explicitly; otherwise use an external browser. Native route parts contain at most **nine destinations**, browser parts at most **four**. Longer trips keep every stop in clearly numbered parts; return to WasteWise to open the next part. Long encoded addresses may require smaller parts. Missing pins require an address warning before opening. Google Maps may show its own route preview or Start action. Individual home directions remain available.
 - WasteWise does not store or share the collector’s GPS in Firestore. It pauses GPS when the map is backgrounded; Google Maps handles its own navigation while open. This does not add resident-facing live vehicle tracking.
 - **Received pickup → View centre receipt:** measured material totals and receipt date, with a Copy receipt action. Pending pickups cannot produce receipts.
 
 The home-pin picker includes **View in Google Maps**, + / − zoom and **Nearby streets** controls. Road/place names depend on the provider’s recorded data; zoom cannot invent missing names. Current location starts with surrounding street context, and approximate GPS fixes are labelled. Tap **Save this home pin**, then **Save profile** to retain the pin for future requests.
 
+Google Maps limits are documented in [Maps Help](https://support.google.com/maps/answer/144339?co=GENIE.Platform%3DAndroid&hl=en) and [Maps URLs](https://developers.google.com/maps/documentation/urls/get-started). No stop order optimisation is claimed.
+
 Embedded Google Maps was discussed, and the user declined billing/card setup. The app keeps OpenStreetMap maps and external Google Maps links, which need no Maps API key. No billing, paid Maps SDK, Places or Routes API was enabled.
 
 Road routing defaults to the public OSRM service for this non-commercial academic project. It is best-effort, limited to reasonable use, and has no uptime/traffic guarantee. Requests are debounced by 1.1 seconds; moving GPS refreshes only after at least 40 metres and 15 seconds. Set `--dart-define=ROUTING_BASE_URL=...` to an appropriate OSRM-compatible service for later operating use. The current GPS point and selected home coordinates are sent over HTTPS to the route provider to calculate the road path; no user name, email or phone is sent. See the provider’s [usage/privacy details](https://routing.openstreetmap.de/about.html).
 
-Missing pins/GPS or failed/rate-limited route responses show a clear message and leave the Google Maps alternative available. The app never draws an invented straight-line route as a fallback. Late responses from an earlier selection are ignored.
+Missing GPS or failed/rate-limited route responses show a clear message and leave the Google Maps alternative available. Unpinned homes remain listed, while the whole-trip road preview covers the pinned homes only. The app never draws an invented straight-line route as a fallback. Late responses from an earlier selection are ignored. Very large trip previews use sequential road-service sections of up to 90 destinations, with a 1.1-second gap and an identical returned road endpoint between sections; a failed or disconnected section produces an error rather than an invented connector. Provider limits and availability still apply.
 
 The map uses `flutter_map` with OpenStreetMap tiles, visible attribution, an app-specific User-Agent and built-in normal-view caching. No bulk download/offline-map feature is provided. Change the provider with `--dart-define=MAP_TILE_URL=...` if needed. Map tiles and navigation need internet; public OSM availability is best-effort.
 
@@ -189,7 +191,10 @@ lib/connected_app.dart                 Profile gate and role changes
 lib/models/collection.dart             Connected workflow models and validation
 lib/data/collection_repository.dart    Firestore streams and atomic writes
 lib/data/automatic_planning.dart       Free area/date grouping and assignment
-lib/screens/pickup_map_screen.dart     Home pins and foreground collector GPS
+lib/screens/pickup_map_screen.dart     Whole-trip road route, pins and foreground GPS
+lib/widgets/start_route_button.dart    Trip selection and complete Maps route parts
+lib/services/google_maps_launcher.dart Native Android Maps / browser fallback
+lib/services/pickup_navigation.dart    Pending stop selection and URL grouping
 lib/screens/location_picker_screen.dart Home pin selection
 lib/screens/receipt_screen.dart        Measured centre receipt
 lib/screens/connected_home.dart        Role dashboards, trips, team and summaries

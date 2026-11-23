@@ -3,6 +3,7 @@ import '../models/collection.dart';
 import '../theme.dart';
 import 'common.dart';
 import 'cloud_widgets.dart';
+import 'start_route_button.dart';
 
 class DashboardOverview extends StatelessWidget {
   const DashboardOverview({
@@ -159,6 +160,7 @@ class DashboardOverview extends StatelessWidget {
               ),
             ],
             if (user.role == UserRole.collector) ...[
+              StartRouteButton(user: user, requests: requests),
               if (onMap != null)
                 _shortcut('Open pickup map', Icons.map_outlined, onMap!),
               _shortcut(

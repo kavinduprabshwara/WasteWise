@@ -166,4 +166,43 @@ void main() {
       expect(preview.route!.points.last, other);
     },
   );
+  test(
+    'large trips join every returned road section without omitting a home',
+    () async {
+      final calls = <List<LatLng>>[];
+      final service = RoadRouteService(
+        client: MockClient((request) async {
+          final coords = request.url.pathSegments.last.split(';').map((p) {
+            final pair = p.split(',').map(double.parse).toList();
+            return LatLng(pair[1], pair[0]);
+          }).toList();
+          calls.add(coords);
+          return http.Response(
+            jsonEncode({
+              'code': 'Ok',
+              'routes': [
+                {
+                  'distance': 100,
+                  'duration': 60,
+                  'geometry': {
+                    'coordinates': coords
+                        .map((p) => [p.longitude, p.latitude])
+                        .toList(),
+                  },
+                },
+              ],
+            }),
+            200,
+          );
+        }),
+      );
+      addTearDown(service.close);
+      final stops = List.generate(101, (i) => LatLng(6.1 + i / 10000, 80.1));
+      final route = await service.route(start, stops);
+      expect(calls.map((c) => c.length), [91, 12]);
+      expect(route.points, [start, ...stops]);
+      expect(route.metres, 200);
+      expect(route.seconds, 120);
+    },
+  );
 }

@@ -45,16 +45,20 @@ class SampleGps extends DeviceLocation {
 }
 
 class SampleRoadService extends RoadRouteService {
+  final calls = <List<LatLng>>[];
   @override
-  Future<RoadRoute> route(LatLng origin, List<LatLng> stops) async => RoadRoute(
-    points: [
-      origin,
-      LatLng(origin.latitude + 0.001, origin.longitude),
-      ...stops,
-    ],
-    metres: 1000,
-    seconds: 180,
-  );
+  Future<RoadRoute> route(LatLng origin, List<LatLng> stops) async {
+    calls.add(List.of(stops));
+    return RoadRoute(
+      points: [
+        origin,
+        LatLng(origin.latitude + 0.001, origin.longitude),
+        ...stops,
+      ],
+      metres: 1000,
+      seconds: 180,
+    );
+  }
 }
 
 void main() {
@@ -175,14 +179,142 @@ void main() {
             .latitude,
         6.055,
       );
-      expect(find.text('Navigate stops 1–3'), findsOneWidget);
-      expect(find.byType(PolylineLayer), findsNothing);
+      expect(find.text('Start route'), findsOneWidget);
+      expect(
+        find.textContaining('Trip route · 2 pinned homes'),
+        findsOneWidget,
+      );
+      expect(find.byType(PolylineLayer), findsOneWidget);
+      expect(
+        tester
+            .widget<PolylineLayer>(find.byType(PolylineLayer))
+            .polylines
+            .single
+            .points
+            .length,
+        4,
+      );
+      // Centre the house before tapping, away from the attribution overlay.
+      map.mapController!.move(const LatLng(6.053, 80.221), 16);
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('WW-PINNED01, Test Resident, Scheduled'));
       await tester.pumpAndSettle();
       expect(find.text('1.0 km · approx. 3 min'), findsOneWidget);
       final roads = tester.widget<PolylineLayer>(find.byType(PolylineLayer));
       expect(roads.polylines.single.points.length, 3);
 
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+    },
+  );
+  testWidgets(
+    'all eleven house pins and their road route appear on the same map',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final repo = FakeRepository()
+        ..rows.addAll(
+          List.generate(
+            11,
+            (i) => CollectionRequest('home$i', {
+              ...requestData('scheduled'),
+              'latitude': 6.05 + i / 1000,
+              'longitude': 80.22 + i / 1000,
+            }),
+          ),
+        );
+      final roads = SampleRoadService(), gps = SampleGps();
+      addTearDown(gps.updates.close);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PickupMapScreen(
+            repository: repo,
+            user: profile(UserRole.collector),
+            location: gps,
+            tileProvider: BlankTiles(),
+            routeService: roads,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('11 home pins · 11 awaiting pickup'), findsOneWidget);
+      expect(find.text('Trip route · 11 pinned homes'), findsOneWidget);
+      expect(
+        tester.widget<MarkerLayer>(find.byType(MarkerLayer)).markers.length,
+        12,
+      );
+      expect(roads.calls.last.length, 11);
+      final line = tester
+          .widget<PolylineLayer>(find.byType(PolylineLayer))
+          .polylines
+          .single
+          .points;
+      expect(line.length, 13); // GPS, returned bend and every house.
+      expect(roads.calls.last.every(line.contains), isTrue);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+    },
+  );
+  testWidgets(
+    'map trip selector routes only the selected trip while retaining all pins',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final repo = FakeRepository()
+        ..rows.addAll([
+          CollectionRequest('first', {
+            ...requestData('scheduled'),
+            'latitude': 6.05,
+            'longitude': 80.22,
+          }),
+          CollectionRequest('second', {
+            ...requestData('scheduled'),
+            'tripId': 'trip2',
+            'area': 'fort',
+            'latitude': 6.06,
+            'longitude': 80.23,
+          }),
+          CollectionRequest('third', {
+            ...requestData('scheduled'),
+            'tripId': 'trip2',
+            'area': 'fort',
+            'latitude': 6.07,
+            'longitude': 80.24,
+          }),
+        ]);
+      final roads = SampleRoadService(), gps = SampleGps();
+      addTearDown(gps.updates.close);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PickupMapScreen(
+            repository: repo,
+            user: profile(UserRole.collector),
+            location: gps,
+            tileProvider: BlankTiles(),
+            routeService: roads,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(roads.calls.last.length, 1);
+      await tester.tap(find.byType(DropdownButton<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining('Fort ·').last);
+      await tester.pumpAndSettle();
+      expect(roads.calls.last, [
+        const LatLng(6.06, 80.23),
+        const LatLng(6.07, 80.24),
+      ]);
+      expect(
+        tester.widget<MarkerLayer>(find.byType(MarkerLayer)).markers.length,
+        4,
+      );
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();

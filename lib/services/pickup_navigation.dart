@@ -20,10 +20,18 @@ String pickupDestination(CollectionRequest request) {
       : '${point.latitude},${point.longitude}';
 }
 
-Uri pickupDirections(List<CollectionRequest> stops) {
-  if (stops.isEmpty || stops.length > 4) {
+Uri pickupDirections(List<CollectionRequest> stops, {int maxStops = 4}) {
+  if (maxStops < 1 ||
+      maxStops > 9 ||
+      stops.isEmpty ||
+      stops.length > maxStops) {
     throw const WorkflowFailure(
-      'Choose between one and four stops for a navigation group.',
+      'Choose a valid number of stops for this navigation group.',
+    );
+  }
+  if (stops.any((r) => pickupDestination(r).trim().isEmpty)) {
+    throw const WorkflowFailure(
+      'A pickup has no pin or address. Update it before starting the route.',
     );
   }
   return Uri.https('www.google.com', '/maps/dir/', {
@@ -39,8 +47,64 @@ Uri pickupDirections(List<CollectionRequest> stops) {
   });
 }
 
-List<List<CollectionRequest>> navigationGroups(List<CollectionRequest> stops) =>
-    [
-      for (var i = 0; i < stops.length; i += 4)
-        stops.sublist(i, (i + 4).clamp(0, stops.length)),
-    ];
+// Native Maps allows nine destinations; mobile browser supports four.
+// Keep every stop in order, including when encoded addresses fill the URL.
+List<List<CollectionRequest>> navigationGroups(
+  List<CollectionRequest> stops, {
+  int maxStops = 4,
+}) {
+  if (maxStops < 1 || maxStops > 9) throw ArgumentError.value(maxStops);
+  final groups = <List<CollectionRequest>>[];
+  var current = <CollectionRequest>[];
+  for (final stop in stops) {
+    if (pickupDirections([stop], maxStops: maxStops).toString().length > 2000) {
+      throw const WorkflowFailure(
+        'A pickup address is too long for Google Maps. Save a home pin and try again.',
+      );
+    }
+    final candidate = [...current, stop];
+    if (candidate.length > maxStops ||
+        pickupDirections(candidate, maxStops: maxStops).toString().length >
+            2000) {
+      groups.add(current);
+      current = [stop];
+    } else {
+      current = candidate;
+    }
+  }
+  if (current.isNotEmpty) groups.add(current);
+  return groups;
+}
+
+List<CollectionRequest> pendingRouteStops(
+  UserProfile user,
+  List<CollectionRequest> requests, {
+  String? tripId,
+}) {
+  if (![UserRole.collector, UserRole.coordinator].contains(user.role)) {
+    return [];
+  }
+  return requests
+      .where(
+        (r) =>
+            r.status == 'scheduled' &&
+            (tripId == null || r.tripId == tripId) &&
+            (user.role != UserRole.collector || r.collectorId == user.id),
+      )
+      .toList()
+    ..sort((a, b) {
+      final date = (a.confirmedDate ?? DateTime(2100)).compareTo(
+        b.confirmedDate ?? DateTime(2100),
+      );
+      return date == 0 ? a.reference.compareTo(b.reference) : date;
+    });
+}
+
+Map<String, List<CollectionRequest>> routeTrips(List<CollectionRequest> stops) {
+  final trips = <String, List<CollectionRequest>>{};
+  for (final stop in stops) {
+    final key = stop.tripId ?? '${stop.area}/${stop.confirmedDate}';
+    (trips[key] ??= []).add(stop);
+  }
+  return trips;
+}

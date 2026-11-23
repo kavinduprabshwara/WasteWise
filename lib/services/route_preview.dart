@@ -23,11 +23,12 @@ class RoutePreview extends ChangeNotifier {
         : origin == null
         ? 'Use My location to show the driving route.'
         : stops.any((p) => p == null)
-        ? 'A home pin is missing in this group. Select a pinned home or use Google Maps.'
+        ? 'A home pin is missing. Select a pinned home or use Google Maps.'
         : null;
     if (stops.isEmpty || unavailable != null) {
       if (route == null && message == unavailable && !loading) return;
       _timer?.cancel();
+      service.cancelPending();
       _generation++;
       _key = null;
       route = null;
@@ -51,6 +52,7 @@ class RoutePreview extends ChangeNotifier {
     _origin = origin;
     _attempt = DateTime.now();
     _timer?.cancel();
+    service.cancelPending();
     final generation = ++_generation;
     route = null;
     message = null;
@@ -78,6 +80,7 @@ class RoutePreview extends ChangeNotifier {
 
   void pause() {
     _timer?.cancel();
+    service.cancelPending();
     _generation++;
     _key = null;
     loading = false;

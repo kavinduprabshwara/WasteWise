@@ -119,3 +119,15 @@ Native user check: the owner confirmed that Use my current location places the p
 - Controls: + / − and Nearby streets change zoom without changing the chosen home pin. Google Maps reference opens the selected point externally.
 
 All61 Flutter tests passed; the routing/map subset was rerun after final attribution layout changes. Existing31 server-rule scenarios remain applicable and unchanged. Real moving-vehicle/household navigation still requires a manual session; the owner’s correct-current-position check alone is not a road-navigation test.
+
+
+## Whole-trip route and Start route checkpoint — 23 November
+
+- Full Flutter suite: **74 tests passed**. After fitting the initial camera to the whole route, the **23 map/routing/navigation tests passed again**. Static analysis completed with no issues.
+- Eleven-home map case: all eleven saved home pins and their returned road geometry appear together, plus the collector GPS marker. Missing pins stay explicit. A two-trip case keeps all pins visible while routing only the selected trip.
+- Navigation cases: same-trip selection, current-location origin, exact ordered coordinates, nine-destination native parts, four-destination browser parts, long-address URL splitting, native failure fallback, cancellation and exclusion of completed/other-collector requests. All 23 stops remain present in grouping tests.
+- Large preview case: 101 fictional points retained across sequential 90+11 destination road-service responses. This uses a mock HTTP provider, not a claimed 101-house field trial. Failed/disconnected route sections cannot be replaced by a fabricated line.
+- Android package inspected: **versionCode5/versionName1.0.0**,57,772,594 bytes. Fresh web output is generated. Phone installation is pending reconnection; last observed installed version remains+4.
+- Google Maps external URL intents returned Status ok on the phone. A multi-stop route screen was not observed reliably before the user switched away. This is not an end-to-end app-button or driven-navigation pass. No participant session or real collection is claimed.
+
+Manual follow-up: connect the phone and install+5 without clearing app data. Open an assigned trip, confirm all home pins/road route, then tap Start route. Inspect every destination in Google Maps; return for later route parts when required. Check actual GPS/navigation outdoors and record the observation honestly.

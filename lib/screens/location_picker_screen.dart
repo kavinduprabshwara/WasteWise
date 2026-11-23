@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:url_launcher/url_launcher.dart';
+import '../services/google_maps_launcher.dart';
 import '../models/collection.dart';
 import '../services/device_location.dart';
 import '../widgets/cloud_widgets.dart';
@@ -56,7 +56,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
         'api': '1',
         'query': '${point.latitude},${point.longitude}',
       });
-      if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+      if (!await const GoogleMapsLauncher().open(uri)) {
         throw const WorkflowFailure(
           'Unable to open Google Maps on this device.',
         );
