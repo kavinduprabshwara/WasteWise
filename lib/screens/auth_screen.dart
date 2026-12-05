@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../services/resident_auth.dart';
 import '../widgets/common.dart';
+import 'privacy_screen.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key, required this.auth, required this.onPractice});
@@ -216,6 +217,16 @@ class _AuthScreenState extends State<AuthScreen> {
                                   ? null
                                   : 'Passwords do not match.',
                               onFieldSubmitted: (_) => _submit(),
+                            ),
+                            TextButton(
+                              onPressed: _busy
+                                  ? null
+                                  : () => Navigator.of(context).push(
+                                      MaterialPageRoute<void>(
+                                        builder: (_) => const PrivacyScreen(),
+                                      ),
+                                    ),
+                              child: const Text('Privacy and data'),
                             ),
                           ],
                           if (!_register)

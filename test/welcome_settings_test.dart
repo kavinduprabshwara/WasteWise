@@ -47,6 +47,34 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+  testWidgets(
+    'resident registration opens privacy without creating an account',
+    (tester) async {
+      await tester.pumpWidget(
+        PreferencesScope(
+          preferences: AppPreferences(),
+          child: ResidentAccess(auth: SignedOutAuth()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('get-started')));
+      await tester.pumpAndSettle();
+      final register = find.byKey(const Key('auth-switch'));
+      await tester.ensureVisible(register);
+      await tester.tap(register);
+      await tester.pumpAndSettle();
+      final privacy = find.text('Privacy and data');
+      await tester.ensureVisible(privacy);
+      await tester.tap(privacy);
+      await tester.pumpAndSettle();
+      expect(find.text('How WasteWise uses your data'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('auth-confirmation')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('settings toggle changes appearance and persists after reload', (
     tester,
   ) async {
@@ -81,6 +109,11 @@ void main() {
     final restored = await AppPreferences.load();
     addTearDown(restored.dispose);
     expect(restored.mode, ThemeMode.dark);
+    final privacy = find.text('Privacy and data');
+    await tester.ensureVisible(privacy);
+    await tester.tap(privacy);
+    await tester.pumpAndSettle();
+    expect(find.text('How WasteWise uses your data'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
   testWidgets('dark surfaces and fixed pastel panels keep contrasting text', (

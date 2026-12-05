@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../preferences.dart';
 import '../widgets/common.dart';
+import 'privacy_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key, this.onProfile});
@@ -67,6 +68,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
           ],
+          const SizedBox(height: 20),
+          Surface(
+            padding: EdgeInsets.zero,
+            child: ListTile(
+              leading: const Icon(Icons.privacy_tip_outlined),
+              title: const Text('Privacy and data'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const PrivacyScreen()),
+              ),
+            ),
+          ),
           const SizedBox(height: 28),
           const Text(
             'WasteWise',
