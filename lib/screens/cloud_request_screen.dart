@@ -341,10 +341,7 @@ class _CloudRequestScreenState extends State<CloudRequestScreen> {
             if (error != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 16),
-                child: Text(
-                  error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
+                child: InlineIssue(error!),
               ),
             FilledButton(
               key: const Key('cloud-submit'),

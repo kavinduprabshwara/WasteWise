@@ -31,7 +31,7 @@ class _ConnectedHomeState extends State<ConnectedHome> {
   late var requests = widget.repository.watchRequests(widget.user);
   int page = 0;
   String status = 'all';
-  String search = '';
+  final search = TextEditingController();
   String? tripId;
   bool working = false;
   @override
@@ -45,6 +45,12 @@ class _ConnectedHomeState extends State<ConnectedHome> {
         return 0;
       });
     }
+  }
+
+  @override
+  void dispose() {
+    search.dispose();
+    super.dispose();
   }
 
   List<String> get tabs => [
@@ -114,129 +120,142 @@ class _ConnectedHomeState extends State<ConnectedHome> {
     );
   }
 
+  void showOverview() {
+    if (!working && page != 0) {
+      FocusManager.instance.primaryFocus?.unfocus();
+      setState(() => page = 0);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, size) {
       final wide = size.maxWidth >= 1000;
       final labels = tabs;
-      return Scaffold(
-        appBar: AppBar(
-          title: const Brand(),
-          toolbarHeight: 78,
-          actions: [
-            IconButton(
-              tooltip: 'Settings',
-              onPressed: working
-                  ? null
-                  : () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (ctx) => SettingsScreen(
-                          onProfile: () => Navigator.of(ctx).push(
-                            MaterialPageRoute<void>(
-                              builder: (profileContext) => ProfileEditor(
-                                repository: widget.repository,
-                                profile: widget.user,
-                                onSaved: () =>
-                                    Navigator.of(profileContext).pop(),
+      return PopScope<Object?>(
+        canPop: page == 0 && !working,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) showOverview();
+        },
+        child: Scaffold(
+          appBar: AppBar(
+            title: const Brand(),
+            leading: page == 0 ? null : BackButton(onPressed: showOverview),
+            toolbarHeight: 78,
+            actions: [
+              IconButton(
+                tooltip: 'Settings',
+                onPressed: working
+                    ? null
+                    : () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (ctx) => SettingsScreen(
+                            onProfile: () => Navigator.of(ctx).push(
+                              MaterialPageRoute<void>(
+                                builder: (profileContext) => ProfileEditor(
+                                  repository: widget.repository,
+                                  profile: widget.user,
+                                  onSaved: () =>
+                                      Navigator.of(profileContext).pop(),
+                                ),
                               ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-              icon: const Icon(Icons.settings_outlined),
-            ),
-            IconButton(
-              tooltip: 'Sign out',
-              onPressed: working ? null : () => action(widget.onExit),
-              icon: const Icon(Icons.logout_rounded),
-            ),
-            const SizedBox(width: 12),
-          ],
-        ),
-        body: Column(
-          children: [
-            if (working) const LinearProgressIndicator(),
-            Expanded(
-              child: Row(
-                children: [
-                  if (wide)
-                    NavigationRail(
-                      extended: true,
-                      minExtendedWidth: 210,
-                      selectedIndex: page,
-                      onDestinationSelected: (v) => setState(() => page = v),
-                      backgroundColor: Theme.of(
-                        context,
-                      ).scaffoldBackgroundColor,
-                      indicatorColor: Theme.of(
-                        context,
-                      ).colorScheme.secondaryContainer,
-                      destinations: [
-                        for (final label in labels)
-                          NavigationRailDestination(
-                            icon: Icon(icon(label)),
-                            label: Text(label),
-                          ),
-                      ],
-                    ),
-                  Expanded(
-                    child: StreamBuilder<List<CollectionRequest>>(
-                      stream: requests,
-                      builder: (context, snapshot) {
-                        if (snapshot.hasError) {
-                          return RetryView(
-                            error: snapshot.error!,
-                            onRetry: () => setState(
-                              () => requests = widget.repository.watchRequests(
-                                widget.user,
-                              ),
+                icon: const Icon(Icons.settings_outlined),
+              ),
+              IconButton(
+                tooltip: 'Sign out',
+                onPressed: working ? null : () => action(widget.onExit),
+                icon: const Icon(Icons.logout_rounded),
+              ),
+              const SizedBox(width: 12),
+            ],
+          ),
+          body: Column(
+            children: [
+              if (working) const LinearProgressIndicator(),
+              Expanded(
+                child: Row(
+                  children: [
+                    if (wide)
+                      NavigationRail(
+                        extended: true,
+                        minExtendedWidth: 210,
+                        selectedIndex: page,
+                        onDestinationSelected: (v) => setState(() => page = v),
+                        backgroundColor: Theme.of(
+                          context,
+                        ).scaffoldBackgroundColor,
+                        indicatorColor: Theme.of(
+                          context,
+                        ).colorScheme.secondaryContainer,
+                        destinations: [
+                          for (final label in labels)
+                            NavigationRailDestination(
+                              icon: Icon(icon(label)),
+                              label: Text(label),
                             ),
-                          );
-                        }
-                        if (!snapshot.hasData) return const LoadingView();
-                        final all = snapshot.data!;
-                        return switch (labels[page]) {
-                          'Overview' => overview(all),
-                          'Requests' => requestList(all),
-                          'Trips' => TripsPanel(
-                            repository: widget.repository,
-                            user: widget.user,
-                            requests: all,
-                            onOpen: (id) => setState(() {
-                              tripId = id;
-                              status = 'all';
-                              search = '';
-                              page = labels.indexOf('Requests');
-                            }),
-                          ),
-                          'Reports' => ReportsPanel(requests: all),
-                          _ => TeamPanel(
-                            repository: widget.repository,
-                            user: widget.user,
-                          ),
-                        };
-                      },
+                        ],
+                      ),
+                    Expanded(
+                      child: StreamBuilder<List<CollectionRequest>>(
+                        stream: requests,
+                        builder: (context, snapshot) {
+                          if (snapshot.hasError) {
+                            return RetryView(
+                              error: snapshot.error!,
+                              onRetry: () => setState(
+                                () => requests = widget.repository
+                                    .watchRequests(widget.user),
+                              ),
+                            );
+                          }
+                          if (!snapshot.hasData) return const LoadingView();
+                          final all = snapshot.data!;
+                          return switch (labels[page]) {
+                            'Overview' => overview(all),
+                            'Requests' => requestList(all),
+                            'Trips' => TripsPanel(
+                              repository: widget.repository,
+                              user: widget.user,
+                              requests: all,
+                              onOpen: (id) => setState(() {
+                                tripId = id;
+                                status = 'all';
+                                search.clear();
+                                page = labels.indexOf('Requests');
+                              }),
+                            ),
+                            'Reports' => ReportsPanel(requests: all),
+                            _ => TeamPanel(
+                              repository: widget.repository,
+                              user: widget.user,
+                            ),
+                          };
+                        },
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
+          bottomNavigationBar: wide
+              ? null
+              : NavigationBar(
+                  selectedIndex: page,
+                  onDestinationSelected: (v) => setState(() => page = v),
+                  destinations: [
+                    for (final label in labels)
+                      NavigationDestination(
+                        icon: Icon(icon(label)),
+                        label: label,
+                      ),
+                  ],
+                ),
         ),
-        bottomNavigationBar: wide
-            ? null
-            : NavigationBar(
-                selectedIndex: page,
-                onDestinationSelected: (v) => setState(() => page = v),
-                destinations: [
-                  for (final label in labels)
-                    NavigationDestination(
-                      icon: Icon(icon(label)),
-                      label: label,
-                    ),
-                ],
-              ),
       );
     },
   );
@@ -247,7 +266,7 @@ class _ConnectedHomeState extends State<ConnectedHome> {
     onFilter: (value) => setState(() {
       status = value;
       tripId = null;
-      search = '';
+      search.clear();
       page = tabs.indexOf('Requests');
     }),
     onNavigate: (label) => setState(() => page = tabs.indexOf(label)),
@@ -260,17 +279,20 @@ class _ConnectedHomeState extends State<ConnectedHome> {
     ),
   );
   Widget requestList(List<CollectionRequest> all) {
+    final query = search.text.trim().toLowerCase();
     final filtered = all
         .where(
           (r) =>
               (status == 'all' || r.status == status) &&
               (tripId == null || r.tripId == tripId) &&
-              '${r.reference} ${r.residentName} ${r.area} ${r.address}'
-                  .toLowerCase()
-                  .contains(search.toLowerCase()),
+              (query.isEmpty ||
+                  '${r.reference} ${r.residentName} ${r.area} ${r.address}'
+                      .toLowerCase()
+                      .contains(query)),
         )
         .toList();
-    return PageBody(
+    final header = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SectionTitle(
           widget.user.role == UserRole.resident
@@ -287,7 +309,8 @@ class _ConnectedHomeState extends State<ConnectedHome> {
           const SizedBox(height: 20),
         ],
         TextField(
-          onChanged: (v) => setState(() => search = v),
+          controller: search,
+          onChanged: (_) => setState(() {}),
           decoration: const InputDecoration(
             labelText: 'Search requests',
             prefixIcon: Icon(Icons.search),
@@ -331,9 +354,26 @@ class _ConnectedHomeState extends State<ConnectedHome> {
         const SizedBox(height: 12),
         if (filtered.isEmpty)
           const Surface(child: Text('No requests match these filters.')),
-        for (final request in filtered)
-          CollectionCard(request: request, onTap: () => detail(request)),
       ],
+    );
+    final padding = MediaQuery.sizeOf(context).width < 600 ? 20.0 : 36.0;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1100),
+        child: ListView.builder(
+          padding: EdgeInsets.all(padding),
+          itemCount: filtered.length + 1,
+          itemBuilder: (context, index) {
+            if (index == 0) return header;
+            final request = filtered[index - 1];
+            return CollectionCard(
+              key: ValueKey(request.id),
+              request: request,
+              onTap: () => detail(request),
+            );
+          },
+        ),
+      ),
     );
   }
 }

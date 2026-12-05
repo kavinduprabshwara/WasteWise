@@ -37,6 +37,10 @@ Residents enter their neighbourhood or town in **Settings → Your profile → A
 
 An animated welcome screen opens before sign-in. **Get started** opens login, or restores the dashboard when the account is already signed in. **Settings → Dark mode** changes the whole app appearance and saves the choice on the device. Settings is available from both Welcome and the signed-in dashboard.
 
+Each role has a distinct Overview style. The Resident dashboard highlights **Request pickup** alongside a recycling photo. Staff dashboards keep their role-specific shortcuts and queues. Dashboard animations follow the device's reduced-motion setting. **Back** closes an open detail or settings page, and returns a secondary dashboard tab to Overview.
+
+Long request lists build visible cards as you scroll and search across the full set of loaded requests. When a service reports a connection error, check the connection and use **Try again** to retry the read. Form errors appear inline while keeping entered details available.
+
 Open **Privacy and data** during resident registration or from **Settings** to see how WasteWise handles profile details, pickup records, photos and map coordinates.
 
 ## Current development checkpoint
@@ -44,9 +48,9 @@ Open **Privacy and data** during resident registration or from **Settings** to s
 - Firebase web and Android apps, email/password authentication and Firestore are configured.
 - Profiles, requests, area trips, assignments, missed/rescheduled pickups, centre receipts, summaries and coordinator-created staff accounts are implemented.
 - The Android app has been installed and opened on the connected phone. The user created the owner account there and coordinator access has been granted.
-- **78 Flutter tests** passed and static analysis found no issues. The local Firestore demo project passed **31 security/workflow scenarios**. Updated rules are deployed.
+- **81 Flutter tests** passed and static analysis found no issues. The local Firestore demo project previously passed **31 security/workflow scenarios**. Updated rules are deployed.
 - Animated Welcome, Get started/login and Dark mode persistence passed live browser checks with no page errors. The corrected release APK was installed on the connected phone.
-- The Android **1.0.0+7** local phone APK and web builds passed. The last observed phone installation is **1.0.0+4**. The owner deferred the update until the phone is reconnected. Follow the [Android route checklist](docs/testing/TESTING_PLAN.md#android-route-checklist) after installing. Live checks previously passed free automatic assignment, the saved home pin/GPS UI (simulated test GPS/tiles), and the measured receipt view.
+- The Android **1.0.0+8** local phone APK and web application builds passed. The last observed phone installation is **1.0.0+4**. The owner deferred the update until the phone is reconnected. Follow the [Android checklist](docs/testing/TESTING_PLAN.md#android-route-checklist) after installing. Live checks previously passed free automatic assignment, the saved home pin/GPS UI (simulated test GPS/tiles), and the measured receipt view.
 - Live browser checks passed the complete four-role workflow: resident request → scheduling → missed/reschedule → collected → measured receipt → report and live resident updates. A separate check saved an optional photo and verified persistence after refresh. Temporary test accounts/data were removed; no browser page errors occurred.
 - Guest practice mode remains an explicit, session-only exploration option. Signed-in accounts use Firebase.
 

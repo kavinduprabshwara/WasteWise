@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/resident_auth.dart';
+import '../widgets/cloud_widgets.dart';
 import '../widgets/common.dart';
 import 'privacy_screen.dart';
 
@@ -247,16 +248,7 @@ class _AuthScreenState extends State<AuthScreen> {
                             ),
                           if (_error != null) ...[
                             const SizedBox(height: 16),
-                            Semantics(
-                              liveRegion: true,
-                              child: Text(
-                                _error!,
-                                style: TextStyle(
-                                  color: Theme.of(context).colorScheme.error,
-                                  height: 1.5,
-                                ),
-                              ),
-                            ),
+                            InlineIssue(_error!),
                           ],
                           const SizedBox(height: 24),
                           FilledButton(

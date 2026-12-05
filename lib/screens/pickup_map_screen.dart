@@ -46,7 +46,7 @@ class _PickupMapScreenState extends State<PickupMapScreen>
   late final road = RoutePreview(widget.routeService ?? RoadRouteService());
   List<LatLng?> routeStops = [];
   List<LatLng> homePoints = [];
-  late final requests = widget.repository.watchRequests(widget.user);
+  late var requests = widget.repository.watchRequests(widget.user);
   StreamSubscription<Position>? gps;
   Position? position;
   String? selectedId, locationError;
@@ -290,7 +290,12 @@ class _PickupMapScreenState extends State<PickupMapScreen>
       stream: requests,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          return Center(child: Text(workflowError(snapshot.error!)));
+          return RetryView(
+            error: snapshot.error!,
+            onRetry: () => setState(
+              () => requests = widget.repository.watchRequests(widget.user),
+            ),
+          );
         }
         if (!snapshot.hasData) return const LoadingView();
         final pending = pendingRouteStops(

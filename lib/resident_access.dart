@@ -5,6 +5,7 @@ import 'screens/welcome_screen.dart';
 import 'services/resident_auth.dart';
 import 'theme.dart';
 import 'preferences.dart';
+import 'widgets/back_navigator.dart';
 
 class ResidentAccess extends StatefulWidget {
   const ResidentAccess({
@@ -31,10 +32,8 @@ class _ResidentAccessState extends State<ResidentAccess> {
     _session = widget.auth.authStateChanges();
   }
 
-  Widget _navigator(String id, Widget child) => Navigator(
-    key: ValueKey(id),
-    onGenerateRoute: (_) => MaterialPageRoute<void>(builder: (_) => child),
-  );
+  Widget _navigator(String id, Widget child) =>
+      BackNavigator(key: ValueKey(id), child: child);
 
   @override
   Widget build(BuildContext context) => MaterialApp(

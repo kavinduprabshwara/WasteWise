@@ -5,6 +5,7 @@ import 'screens/connected_home.dart';
 import 'screens/profile_editor.dart';
 import 'services/resident_auth.dart';
 import 'widgets/cloud_widgets.dart';
+import 'widgets/back_navigator.dart';
 
 class ConnectedApp extends StatefulWidget {
   const ConnectedApp({
@@ -67,11 +68,11 @@ class _ConnectedAppState extends State<ConnectedApp> {
               user: user,
               onExit: widget.onExit,
             );
-      return Navigator(
+      return BackNavigator(
         key: ValueKey(
           'workflow-${user?.role.name ?? 'onboarding'}-${readDate(user?.data['updatedAt'])?.microsecondsSinceEpoch}',
         ),
-        onGenerateRoute: (_) => MaterialPageRoute<void>(builder: (_) => child),
+        child: child,
       );
     },
   );

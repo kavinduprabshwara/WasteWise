@@ -2,12 +2,14 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wastewise/connected_app.dart';
 import 'package:wastewise/data/collection_repository.dart';
 import 'package:wastewise/models/collection.dart';
 import 'package:wastewise/screens/cloud_request_screen.dart';
 import 'package:wastewise/screens/connected_home.dart';
 import 'package:wastewise/screens/collection_detail_screen.dart';
 import 'package:wastewise/services/resident_auth.dart';
+import 'package:wastewise/resident_access.dart';
 
 UserProfile profile(UserRole role) => UserProfile('test-user', {
   'name': 'Test Resident',
@@ -155,7 +157,142 @@ Future<void> fillRequest(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+class _ActiveAuth extends Fake implements ResidentAuth {
+  @override
+  Stream<ResidentAccount?> authStateChanges() => Stream.value(
+    const ResidentAccount(id: 'test-user', email: 'test@example.com'),
+  );
+}
+
+class _CoordinatorRepository extends FakeRepository {
+  @override
+  Stream<UserProfile?> watchProfile() =>
+      Stream.value(profile(UserRole.coordinator));
+}
+
+class _InterruptedRepository extends FakeRepository {
+  int subscriptions = 0;
+
+  @override
+  Stream<List<CollectionRequest>> watchRequests(UserProfile user) =>
+      subscriptions++ == 0
+      ? Stream.error(
+          FirebaseException(plugin: 'cloud_firestore', code: 'unavailable'),
+        )
+      : super.watchRequests(user);
+}
+
 void main() {
+  testWidgets(
+    'long request lists build visible rows and search the whole list',
+    (tester) async {
+      final repo = FakeRepository()
+        ..rows.addAll(
+          List.generate(
+            200,
+            (index) => CollectionRequest(
+              'p${index.toString().padLeft(7, '0')}',
+              requestData('requested'),
+            ),
+          ),
+        );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ConnectedHome(
+            repository: repo,
+            user: profile(UserRole.coordinator),
+            onExit: () async {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Requests'));
+      await tester.pumpAndSettle();
+      expect(find.text('200 matching requests'), findsOneWidget);
+      const last = ValueKey('p0000199');
+      expect(find.byKey(last), findsNothing);
+
+      await tester.enterText(find.byType(TextField), 'WW-P0000199');
+      await tester.pumpAndSettle();
+      expect(find.text('1 matching requests'), findsOneWidget);
+      expect(find.byKey(last), findsOneWidget);
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Requests'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller?.text,
+        'WW-P0000199',
+      );
+      expect(find.byKey(last), findsOneWidget);
+      expect(find.text('1 matching requests'), findsOneWidget);
+    },
+  );
+
+  testWidgets('connection feedback lets the dashboard retry and recover', (
+    tester,
+  ) async {
+    final repo = _InterruptedRepository();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ConnectedHome(
+          repository: repo,
+          user: profile(UserRole.resident),
+          onExit: () async {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.wifi_off_rounded), findsOneWidget);
+    expect(find.text('Connection unavailable'), findsOneWidget);
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(repo.subscriptions, 2);
+    expect(find.text('Hello, Test Resident.'), findsOneWidget);
+    expect(find.text('Connection unavailable'), findsNothing);
+  });
+
+  testWidgets('back closes request details before returning to Overview', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repo = _CoordinatorRepository()
+      ..rows.add(CollectionRequest('sample01', requestData('requested')));
+    await tester.pumpWidget(
+      ResidentAccess(
+        auth: _ActiveAuth(),
+        showWelcome: false,
+        signedInBuilder: (account, onExit) =>
+            ConnectedApp(account: account, repository: repo, onExit: onExit),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Requests'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('View request'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('View request'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CollectionDetailScreen), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(CollectionDetailScreen), findsNothing);
+    expect(find.text('1 matching requests'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Hello, Test Resident.'), findsOneWidget);
+    await tester.tap(find.text('Trips'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('Hello, Test Resident.'), findsOneWidget);
+  });
+
   for (final role in UserRole.values) {
     for (final size in [const Size(320, 720), const Size(1440, 960)]) {
       testWidgets('${role.name} dashboard fits ${size.width.toInt()}px', (

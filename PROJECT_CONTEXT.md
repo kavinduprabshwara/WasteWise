@@ -166,3 +166,13 @@ The resident request form requires a valid home pin, reuses a saved profile pin,
 The launcher and web icons now use the original WasteWise leaf and green theme. Pickup progress, the pin indicator and the receipt badge use short animations that respect the device's reduced-motion setting.
 
 Version `1.0.0+7` passed 78 Flutter tests and static analysis is clean. Automated cases cover the 10, 20 and 50 km filters, the base as the first navigation origin, preserving later route parts, and clearing a resident's old pin after the address changes. The local Android APK and web builds passed. `aapt` confirmed version code 7 and the packaged icon matches the new source asset. The collector base and new home pin flow still need an actual Android check.
+
+### Dashboard design and navigation
+
+Version `1.0.0+8` refreshes the Resident, Coordinator, Collector and Centre staff Overview screens. The Resident card has a local WebP photo, and the staff cards use role accents and distinct icons. Existing controls and role permissions retain their behaviour. The short dashboard animation respects reduced motion. Android system Back reaches the active nested screen first. Dashboard tabs have a visible Back button and return to Overview.
+
+Request cards are built as they come into view. Search still covers all loaded requests and retains its text when returning to the Requests tab. Connection read errors show an animated retry card, and sign-in and pickup-form errors appear inline. The Flutter suite passed 81 tests with clean static analysis, including nested Back, retry recovery and a 200-record request list. Four local visual previews passed and were reviewed. The Android test APK and web application built successfully with the dashboard photo bundled. The APK is version code 8, version name 1.0.0. Physical phone checks remain pending and the web application is awaiting hosting.
+
+The dashboard photo was made with the built-in ImageGen tool and bundled as `assets/dashboard/resident-recycling.webp`. Generation prompt follows.
+
+> Photorealistic natural editorial dashboard photo for a household recycling pickup app. Vertical 4:5 composition, a tidy contemporary Sri Lankan home entryway in midday light with an unbranded muted sage open crate holding clean clear plastic bottles, paper and folded cardboard, warm beige plaster and leafy plant shadows. Frame the recyclables and crate prominently in the center with breathing room. Tactile natural materials, subtle film texture, forest green and warm sand tones. No people, no text, no logos, no watermark.
