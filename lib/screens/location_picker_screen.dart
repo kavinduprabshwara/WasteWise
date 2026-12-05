@@ -12,9 +12,13 @@ class LocationPickerScreen extends StatefulWidget {
     super.key,
     this.initial,
     this.location = const DeviceLocation(),
+    this.forCollectorBase = false,
+    this.tileProvider,
   });
   final LatLng? initial;
   final DeviceLocation location;
+  final bool forCollectorBase;
+  final TileProvider? tileProvider;
   @override
   State<LocationPickerScreen> createState() => _LocationPickerScreenState();
 }
@@ -68,7 +72,13 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Pin pickup location')),
+    appBar: AppBar(
+      title: Text(
+        widget.forCollectorBase
+            ? 'Choose collector base'
+            : 'Pin pickup location',
+      ),
+    ),
     body: SafeArea(
       child: Column(
         children: [
@@ -77,8 +87,10 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  'Use + / − to see nearby streets, then tap the house entrance. Check the pin before saving.',
+                Text(
+                  widget.forCollectorBase
+                      ? 'Tap a starting point for your trips. The base is saved on this device.'
+                      : 'Use + / − to see nearby streets, then tap the house entrance. Check the pin before saving.',
                 ),
                 const SizedBox(height: 10),
                 OutlinedButton.icon(
@@ -96,7 +108,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                 ),
                 if (accuracy != null)
                   Text(
-                    'GPS accuracy about ${accuracy!.round()} m. ${accuracy! > 100 ? 'Approximate fix; adjust the pin at the entrance.' : 'Check the home pin before saving.'}',
+                    'GPS accuracy about ${accuracy!.round()} m. ${accuracy! > 100 ? 'Approximate fix; adjust the pin before saving.' : 'Check the pin before saving.'}',
                     style: const TextStyle(fontSize: 12),
                   ),
                 if (tileError)
@@ -110,6 +122,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
             child: PickupMap(
               controller: controller,
               points: [?selected],
+              tileProvider: widget.tileProvider,
               markers: [
                 if (selected != null) homeMarker(selected!, selected: true),
               ],
@@ -133,7 +146,9 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
               children: [
                 Text(
                   selected == null
-                      ? 'No home pin selected.'
+                      ? (widget.forCollectorBase
+                            ? 'No base pin selected.'
+                            : 'No home pin selected.')
                       : 'Selected: ${selected!.latitude.toStringAsFixed(6)}, ${selected!.longitude.toStringAsFixed(6)}',
                 ),
                 const SizedBox(height: 10),
@@ -141,7 +156,11 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                   onPressed: selected == null || busy
                       ? null
                       : () => Navigator.of(context).pop(selected),
-                  child: const Text('Save this home pin'),
+                  child: Text(
+                    widget.forCollectorBase
+                        ? 'Save collector base'
+                        : 'Save this home pin',
+                  ),
                 ),
               ],
             ),

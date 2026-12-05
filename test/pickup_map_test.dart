@@ -5,6 +5,8 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:wastewise/preferences.dart';
 import 'package:wastewise/services/road_routes.dart';
 import 'package:wastewise/models/collection.dart';
 import 'package:wastewise/screens/pickup_map_screen.dart';
@@ -46,9 +48,11 @@ class SampleGps extends DeviceLocation {
 
 class SampleRoadService extends RoadRouteService {
   final calls = <List<LatLng>>[];
+  final origins = <LatLng>[];
   @override
   Future<RoadRoute> route(LatLng origin, List<LatLng> stops) async {
     calls.add(List.of(stops));
+    origins.add(origin);
     return RoadRoute(
       points: [
         origin,
@@ -270,6 +274,93 @@ void main() {
       expect(markers.markers.last.point.latitude, 6.057);
     },
   );
+  testWidgets('saved collector base filters nearby pins at 10, 20 and 50 km', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({});
+    final user = profile(UserRole.collector);
+    const base = LatLng(6.05, 80.22);
+    final setup = await AppPreferences.load();
+    await setup.setCollectorBase(user.id, base);
+    setup.dispose();
+    final preferences = await AppPreferences.load();
+    addTearDown(preferences.dispose);
+    final repo = FakeRepository()
+      ..rows.addAll([
+        for (final (id, latitude) in [
+          ('near', 6.1),
+          ('middle', 6.18),
+          ('far', 6.38),
+          ('outside', 6.65),
+        ])
+          CollectionRequest(id, {
+            ...requestData('scheduled'),
+            'latitude': latitude,
+            'longitude': 80.22,
+          }),
+        CollectionRequest('unpinned', requestData('scheduled')),
+      ]);
+    final roads = SampleRoadService(), gps = SampleGps();
+    addTearDown(gps.updates.close);
+    await tester.pumpWidget(
+      PreferencesScope(
+        preferences: preferences,
+        child: MaterialApp(
+          home: PickupMapScreen(
+            repository: repo,
+            user: user,
+            location: gps,
+            tileProvider: BlankTiles(),
+            routeService: roads,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Collector base'), findsOneWidget);
+    expect(find.text('1 home pins · 1 awaiting pickup'), findsOneWidget);
+    expect(roads.origins.single, base);
+    expect(roads.calls.single, [const LatLng(6.1, 80.22)]);
+    expect(
+      find.textContaining('Start route includes all 5 stops'),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .widget<CircleLayer>(find.byType(CircleLayer))
+          .circles
+          .single
+          .radius,
+      10000,
+    );
+
+    for (final (label, expected) in [
+      ('20 km', 2),
+      ('50 km', 3),
+      ('All pickups', 5),
+    ]) {
+      await tester.tap(find.byKey(const Key('collector-radius')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('$expected awaiting pickup'), findsOneWidget);
+    }
+    expect(find.byType(CircleLayer), findsNothing);
+    await tester.scrollUntilVisible(
+      find.textContaining('Pin missing'),
+      150,
+      scrollable: find.descendant(
+        of: find.byType(ListView),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    expect(find.textContaining('Pin missing'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets(
     'all eleven house pins and their road route appear on the same map',
     (tester) async {

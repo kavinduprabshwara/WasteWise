@@ -27,11 +27,9 @@ class _CloudRequestScreenState extends State<CloudRequestScreen> {
   final materials = <String>{};
   late final address = TextEditingController(text: widget.user.address);
   late final area = TextEditingController(text: widget.user.area);
-  late final latitude = TextEditingController(
-    text: widget.user.latitude?.toString() ?? '',
-  );
-  late final longitude = TextEditingController(
-    text: widget.user.longitude?.toString() ?? '',
+  late LatLng? homePin = pickupPoint(
+    widget.user.latitude,
+    widget.user.longitude,
   );
   final notes = TextEditingController();
   int bags = 1;
@@ -42,7 +40,7 @@ class _CloudRequestScreenState extends State<CloudRequestScreen> {
   bool choosingPhoto = false;
   @override
   void dispose() {
-    for (final c in [address, area, latitude, longitude, notes]) {
+    for (final c in [address, area, notes]) {
       c.dispose();
     }
     super.dispose();
@@ -75,19 +73,12 @@ class _CloudRequestScreenState extends State<CloudRequestScreen> {
 
   Future<void> chooseHomePin() async {
     final point = await Navigator.of(context).push<LatLng>(
-      MaterialPageRoute(
-        builder: (_) => LocationPickerScreen(
-          initial: pickupPoint(
-            double.tryParse(latitude.text),
-            double.tryParse(longitude.text),
-          ),
-        ),
-      ),
+      MaterialPageRoute(builder: (_) => LocationPickerScreen(initial: homePin)),
     );
     if (point == null || !mounted) return;
     setState(() {
-      latitude.text = point.latitude.toStringAsFixed(6);
-      longitude.text = point.longitude.toStringAsFixed(6);
+      homePin = point;
+      error = null;
     });
   }
 
@@ -101,13 +92,18 @@ class _CloudRequestScreenState extends State<CloudRequestScreen> {
       setState(() => error = 'Choose your preferred date.');
       return;
     }
+    final pin = homePin;
+    if (pin == null) {
+      setState(() => error = 'Choose the home pin for this pickup address.');
+      return;
+    }
     final payload = <String, dynamic>{
       'materials': materials.toList(),
       'bags': bags,
       'address': address.text.trim(),
       'area': area.text.trim().toLowerCase(),
-      'latitude': double.tryParse(latitude.text.trim()),
-      'longitude': double.tryParse(longitude.text.trim()),
+      'latitude': pin.latitude,
+      'longitude': pin.longitude,
       'preferredDate': Timestamp.fromDate(date!),
       'notes': notes.text.trim(),
       'photo': photo,
@@ -206,6 +202,9 @@ class _CloudRequestScreenState extends State<CloudRequestScreen> {
                   TextFormField(
                     key: const Key('cloud-address'),
                     controller: address,
+                    onChanged: (_) {
+                      if (homePin != null) setState(() => homePin = null);
+                    },
                     enabled: !busy,
                     maxLength: 300,
                     maxLines: 2,
@@ -269,39 +268,28 @@ class _CloudRequestScreenState extends State<CloudRequestScreen> {
                     key: const Key('choose-home-pin'),
                     onPressed: busy ? null : chooseHomePin,
                     icon: const Icon(Icons.add_location_alt_outlined),
-                    label: const Text('Choose home pin on map'),
-                  ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'Map coordinates (optional)',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 12),
-                  for (final entry in {
-                    'Latitude': latitude,
-                    'Longitude': longitude,
-                  }.entries) ...[
-                    TextFormField(
-                      controller: entry.value,
-                      enabled: !busy,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                        signed: true,
-                      ),
-                      decoration: InputDecoration(labelText: entry.key),
-                      validator: (v) {
-                        if (v == null || v.trim().isEmpty) return null;
-                        final number = double.tryParse(v.trim());
-                        final max = entry.key == 'Latitude' ? 90 : 180;
-                        return number == null ||
-                                !number.isFinite ||
-                                number.abs() > max
-                            ? 'Enter a valid ${entry.key.toLowerCase()}.'
-                            : null;
-                      },
+                    label: Text(
+                      homePin == null
+                          ? 'Choose home pin on map'
+                          : 'Check or change home pin',
                     ),
-                    const SizedBox(height: 12),
-                  ],
+                  ),
+                  const SizedBox(height: 12),
+                  AnimatedSwitcher(
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 180),
+                    layoutBuilder: (current, previous) => Stack(
+                      alignment: Alignment.centerLeft,
+                      children: [...previous, ?current],
+                    ),
+                    child: Text(
+                      homePin == null
+                          ? 'Mark the entrance so your collector can find the right home.'
+                          : 'Home pin ready for this pickup address.',
+                      key: ValueKey(homePin != null),
+                    ),
+                  ),
                 ],
               ),
             ),

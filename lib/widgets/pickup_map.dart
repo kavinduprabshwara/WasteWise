@@ -18,6 +18,7 @@ class PickupMap extends StatelessWidget {
     this.tileProvider,
     this.roadLine = const [],
     this.otherRoadLines = const [],
+    this.coverage,
   });
   final MapController controller;
   final List<LatLng> points;
@@ -27,6 +28,7 @@ class PickupMap extends StatelessWidget {
   final TileProvider? tileProvider;
   final List<LatLng> roadLine;
   final List<List<LatLng>> otherRoadLines;
+  final CircleMarker? coverage;
   @override
   Widget build(BuildContext context) => FlutterMap(
     mapController: controller,
@@ -59,6 +61,7 @@ class PickupMap extends StatelessWidget {
         maxNativeZoom: 19,
         errorTileCallback: (_, _, _) => onTileError?.call(),
       ),
+      if (coverage != null) CircleLayer(circles: [coverage!]),
       if (roadLine.length > 1 || otherRoadLines.isNotEmpty)
         PolylineLayer(
           polylines: [
@@ -135,6 +138,7 @@ class PickupMap extends StatelessWidget {
                   style: TextButton.styleFrom(
                     minimumSize: const Size(0, 32),
                     padding: const EdgeInsets.all(5),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                   onPressed: () => launchUrl(
                     Uri.parse('https://www.openstreetmap.org/copyright'),
@@ -154,6 +158,7 @@ class PickupMap extends StatelessWidget {
                         style: TextButton.styleFrom(
                           minimumSize: const Size(0, 24),
                           padding: const EdgeInsets.all(4),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         ),
                         onPressed: () => launchUrl(
                           Uri.parse('https://project-osrm.org'),
@@ -168,6 +173,7 @@ class PickupMap extends StatelessWidget {
                         style: TextButton.styleFrom(
                           minimumSize: const Size(0, 24),
                           padding: const EdgeInsets.all(4),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         ),
                         onPressed: () => launchUrl(
                           Uri.parse('https://www.openstreetmap.org/fixthemap'),

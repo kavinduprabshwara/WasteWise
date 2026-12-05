@@ -37,14 +37,17 @@ class PrivacyScreen extends StatelessWidget {
                     'The collector map uses GPS while it is visible. WasteWise '
                     'does not save the collector’s GPS in Firestore. Map tile '
                     'requests load the area you are viewing. OSRM receives '
-                    'route coordinates when calculating road previews. '
+                    'route coordinates when calculating road previews, including '
+                    'the saved collector base if one is selected. WasteWise saves '
+                    'the collector base on this device. '
                     'When you open Google Maps, it receives the pickup pin '
                     'or address needed for directions.',
               ),
               _PrivacySection(
                 'Your choices',
                 'You can update saved details in Settings → Your profile. '
-                    'Home pins and pickup photos are optional. You can change '
+                    'A home pin is needed when sending a pickup request. Attaching '
+                    'a photo is optional. You can change '
                     'location permission in your device or browser settings.',
               ),
             ],

@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'models/collection.dart';
+import 'services/pickup_navigation.dart';
 
 class AppPreferences extends ChangeNotifier {
   AppPreferences({SharedPreferences? storage}) : _storage = storage {
@@ -11,8 +14,37 @@ class AppPreferences extends ChangeNotifier {
         : ThemeMode.light;
   }
   final SharedPreferences? _storage;
+  final _collectorBases = <String, LatLng>{};
   late ThemeMode _mode;
   ThemeMode get mode => _mode;
+
+  LatLng? collectorBase(String collectorId) {
+    final cached = _collectorBases[collectorId];
+    if (cached != null) return cached;
+    final coordinates = _storage
+        ?.getString('collector_base_$collectorId')
+        ?.split(',');
+    if (coordinates?.length != 2) return null;
+    return pickupPoint(
+      double.tryParse(coordinates!.first),
+      double.tryParse(coordinates.last),
+    );
+  }
+
+  Future<void> setCollectorBase(String collectorId, LatLng point) async {
+    final saved = await _storage?.setString(
+      'collector_base_$collectorId',
+      '${point.latitude},${point.longitude}',
+    );
+    if (saved == false) {
+      throw const WorkflowFailure(
+        'Unable to save the collector base. Try again.',
+      );
+    }
+    _collectorBases[collectorId] = point;
+    notifyListeners();
+  }
+
   static Future<AppPreferences> load() async {
     try {
       return AppPreferences(storage: await SharedPreferences.getInstance());

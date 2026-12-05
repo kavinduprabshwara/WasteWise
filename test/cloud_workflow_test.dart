@@ -15,8 +15,8 @@ UserProfile profile(UserRole role) => UserProfile('test-user', {
   'phone': '0771234567',
   'address': '12 Test Road',
   'area': 'galle',
-  'latitude': null,
-  'longitude': null,
+  'latitude': role == UserRole.resident ? 6.053 : null,
+  'longitude': role == UserRole.resident ? 80.221 : null,
   'role': role.name,
 });
 Map<String, dynamic> requestData(String status) => {
@@ -319,6 +319,7 @@ void main() {
       expect(repo.submissions, 1);
       expect(repo.submitted!['address'], '12 Test Road');
       expect(repo.submitted!['area'], profile(UserRole.resident).area);
+      expect(repo.submitted!['latitude'], 6.053);
       expect(find.byType(CollectionDetailScreen), findsOneWidget);
       expect(find.textContaining('not a confirmed booking'), findsOneWidget);
       expect(find.text('Record centre receipt'), findsNothing);
@@ -327,6 +328,32 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+  testWidgets('changing the pickup address requires a new home pin', (
+    tester,
+  ) async {
+    final repo = FakeRepository();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CloudRequestScreen(
+          repository: repo,
+          user: profile(UserRole.resident),
+        ),
+      ),
+    );
+    await fillRequest(tester);
+    final address = find.byKey(const Key('cloud-address'));
+    await tester.ensureVisible(address);
+    await tester.enterText(address, '14 Test Road');
+    final submit = find.byKey(const Key('cloud-submit'));
+    await tester.ensureVisible(submit);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(repo.submissions, 0);
+    expect(
+      find.text('Choose the home pin for this pickup address.'),
+      findsOneWidget,
+    );
+  });
   testWidgets('missed request shows rescheduling and preserves its reason', (
     tester,
   ) async {

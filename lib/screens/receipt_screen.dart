@@ -42,9 +42,22 @@ class ReceiptScreen extends StatelessWidget {
               ),
             ),
           if (available) ...[
-            const SectionTitle(
+            SectionTitle(
               'Recyclables received',
               subtitle: 'The recycling centre recorded these measured weights.',
+              trailing: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0.8, end: 1),
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 280),
+                curve: Curves.easeOutBack,
+                builder: (_, scale, child) =>
+                    Transform.scale(scale: scale, child: child),
+                child: const Padding(
+                  padding: EdgeInsets.only(left: 12),
+                  child: CircleAvatar(child: Icon(Icons.eco_rounded)),
+                ),
+              ),
             ),
             Surface(
               child: Column(

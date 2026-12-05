@@ -5,6 +5,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import '../data/collection_repository.dart';
 import '../models/collection.dart';
+import '../preferences.dart';
 import '../services/device_location.dart';
 import '../services/road_routes.dart';
 import '../services/route_preview.dart';
@@ -14,6 +15,7 @@ import '../widgets/start_route_button.dart';
 import '../widgets/cloud_widgets.dart';
 import '../widgets/pickup_map.dart';
 import 'collection_detail_screen.dart';
+import 'location_picker_screen.dart';
 
 class PickupMapScreen extends StatefulWidget {
   const PickupMapScreen({
@@ -40,6 +42,7 @@ class PickupMapScreen extends StatefulWidget {
 class _PickupMapScreenState extends State<PickupMapScreen>
     with WidgetsBindingObserver {
   final controller = MapController();
+  final fallbackPreferences = AppPreferences();
   late final road = RoutePreview(widget.routeService ?? RoadRouteService());
   List<LatLng?> routeStops = [];
   List<LatLng> homePoints = [];
@@ -57,7 +60,20 @@ class _PickupMapScreenState extends State<PickupMapScreen>
   bool foreground = true,
       showingDetails = false,
       trackingRequested = false,
-      fitNextRoute = true;
+      fitNextRoute = true,
+      choosingBase = false,
+      refreshBase = false;
+  int radiusKm = 10;
+  AppPreferences get preferences =>
+      PreferencesScope.maybeOf(context) ?? fallbackPreferences;
+  LatLng? get base => widget.user.role == UserRole.collector
+      ? preferences.collectorBase(widget.user.id)
+      : null;
+  LatLng? get routeOrigin =>
+      base ??
+      (tracking && position != null
+          ? LatLng(position!.latitude, position!.longitude)
+          : null);
   bool get mapVisible => foreground && !showingDetails;
   @override
   void initState() {
@@ -98,6 +114,7 @@ class _PickupMapScreenState extends State<PickupMapScreen>
     road.removeListener(routeChanged);
     road.dispose();
     controller.dispose();
+    fallbackPreferences.dispose();
     super.dispose();
   }
 
@@ -138,6 +155,48 @@ class _PickupMapScreenState extends State<PickupMapScreen>
     if (!mounted) return;
     showingDetails = false;
     syncTracking();
+  }
+
+  Future<void> chooseBase() async {
+    if (!mapVisible || choosingBase) return;
+    final settings = preferences;
+    final initial = base;
+    setState(() => choosingBase = true);
+    showingDetails = true;
+    syncTracking();
+    try {
+      final point = await Navigator.of(context).push<LatLng>(
+        MaterialPageRoute(
+          builder: (_) => LocationPickerScreen(
+            initial: initial,
+            forCollectorBase: true,
+            location: widget.location,
+            tileProvider: widget.tileProvider,
+          ),
+        ),
+      );
+      if (!mounted || point == null) return;
+      await settings.setCollectorBase(widget.user.id, point);
+      if (!mounted) return;
+      setState(() {
+        if (radiusKm == 0) radiusKm = 10;
+        refreshBase = true;
+        fitNextRoute = true;
+        follow = false;
+        selectedId = null;
+      });
+      if (ready) controller.move(point, 11);
+    } catch (error) {
+      if (mounted) showFailure(context, error);
+    } finally {
+      if (mounted) {
+        setState(() {
+          choosingBase = false;
+          showingDetails = false;
+        });
+        syncTracking();
+      }
+    }
   }
 
   void updatePosition(Position value) {
@@ -216,6 +275,16 @@ class _PickupMapScreenState extends State<PickupMapScreen>
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      actions: [
+        if (widget.user.role == UserRole.collector)
+          IconButton(
+            tooltip: base == null
+                ? 'Choose collector base'
+                : 'Change collector base',
+            onPressed: choosingBase ? null : chooseBase,
+            icon: const Icon(Icons.flag_outlined),
+          ),
+      ],
     ),
     body: StreamBuilder<List<CollectionRequest>>(
       stream: requests,
@@ -224,11 +293,26 @@ class _PickupMapScreenState extends State<PickupMapScreen>
           return Center(child: Text(workflowError(snapshot.error!)));
         }
         if (!snapshot.hasData) return const LoadingView();
-        final all = pendingRouteStops(
+        final pending = pendingRouteStops(
           widget.user,
           snapshot.data!,
           tripId: widget.tripId,
         );
+        final collectorBase = base;
+        final nearbyOnly = collectorBase != null && radiusKm > 0;
+        final radiusMetres = radiusKm * 1000.0;
+        final all = nearbyOnly
+            ? pending.where((request) {
+                final point = pickupPoint(request.latitude, request.longitude);
+                return point != null &&
+                    const Distance().as(
+                          LengthUnit.Meter,
+                          collectorBase,
+                          point,
+                        ) <=
+                        radiusMetres;
+              }).toList()
+            : pending;
         final located = all
             .where((r) => pickupPoint(r.latitude, r.longitude) != null)
             .toList();
@@ -236,6 +320,9 @@ class _PickupMapScreenState extends State<PickupMapScreen>
         if (!trips.containsKey(routeTripKey)) routeTripKey = null;
         final activeTrip = routeTripKey ?? trips.keys.firstOrNull;
         final tripStops = trips[activeTrip] ?? <CollectionRequest>[];
+        final fullTrip = !nearbyOnly
+            ? tripStops
+            : routeTrips(pending)[activeTrip] ?? tripStops;
         final pinnedStops = tripStops
             .where((r) => pickupPoint(r.latitude, r.longitude) != null)
             .toList();
@@ -244,7 +331,13 @@ class _PickupMapScreenState extends State<PickupMapScreen>
         final points = located
             .map((r) => pickupPoint(r.latitude, r.longitude)!)
             .toList();
-        homePoints = points;
+        homePoints = [
+          ?collectorBase,
+          ...points,
+          if (nearbyOnly)
+            for (final bearing in [0.0, 90.0, 180.0, 270.0])
+              const Distance().offset(collectorBase, radiusMetres, bearing),
+        ];
         final otherTripPoints = [
           if (selected == null)
             for (final trip in trips.entries)
@@ -260,12 +353,13 @@ class _PickupMapScreenState extends State<PickupMapScreen>
             .toList();
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted && mapVisible) {
+            final force = refreshBase;
+            refreshBase = false;
             road.update(
-              tracking && position != null
-                  ? LatLng(position!.latitude, position!.longitude)
-                  : null,
+              routeOrigin,
               routeStops,
               otherTrips: otherTripPoints,
+              force: force,
             );
           }
         });
@@ -280,6 +374,38 @@ class _PickupMapScreenState extends State<PickupMapScreen>
                     Text(
                       '${located.length} home pins · ${all.length} awaiting pickup',
                     ),
+                    if (collectorBase != null)
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        children: [
+                          const Text('From collector base'),
+                          DropdownButton<int>(
+                            key: const Key('collector-radius'),
+                            value: radiusKm,
+                            items: const [
+                              DropdownMenuItem(value: 10, child: Text('10 km')),
+                              DropdownMenuItem(value: 20, child: Text('20 km')),
+                              DropdownMenuItem(value: 50, child: Text('50 km')),
+                              DropdownMenuItem(
+                                value: 0,
+                                child: Text('All pickups'),
+                              ),
+                            ],
+                            onChanged: (value) => setState(() {
+                              radiusKm = value ?? radiusKm;
+                              selectedId = null;
+                              fitNextRoute = true;
+                              follow = false;
+                            }),
+                          ),
+                        ],
+                      ),
+                    if (collectorBase != null)
+                      Text(
+                        'Routes start at your collector base.${nearbyOnly && fullTrip.length > tripStops.length ? ' Start route includes all ${fullTrip.length} stops in this trip.' : ''}',
+                        style: const TextStyle(fontSize: 12),
+                      ),
                     if (widget.tripId == null && trips.length > 1)
                       DropdownButton<String>(
                         isExpanded: true,
@@ -446,12 +572,7 @@ class _PickupMapScreenState extends State<PickupMapScreen>
                         IconButton(
                           tooltip: 'Refresh driving route',
                           onPressed: () => road.update(
-                            tracking && position != null
-                                ? LatLng(
-                                    position!.latitude,
-                                    position!.longitude,
-                                  )
-                                : null,
+                            routeOrigin,
                             routeStops,
                             otherTrips: otherTripPoints,
                             force: true,
@@ -464,7 +585,17 @@ class _PickupMapScreenState extends State<PickupMapScreen>
               Expanded(
                 child: PickupMap(
                   controller: controller,
-                  points: points,
+                  points: homePoints,
+                  coverage: nearbyOnly
+                      ? CircleMarker(
+                          point: collectorBase,
+                          radius: radiusMetres,
+                          useRadiusInMeter: true,
+                          color: const Color(0x14154C3A),
+                          borderColor: const Color(0xAA154C3A),
+                          borderStrokeWidth: 2,
+                        )
+                      : null,
                   tileProvider: widget.tileProvider,
                   roadLine: road.route?.points ?? const [],
                   otherRoadLines: selected == null && trips.length > 1
@@ -493,6 +624,16 @@ class _PickupMapScreenState extends State<PickupMapScreen>
                     }
                   },
                   markers: [
+                    if (collectorBase != null)
+                      Marker(
+                        point: collectorBase,
+                        width: 36,
+                        height: 36,
+                        child: const Tooltip(
+                          message: 'Collector base',
+                          child: CircleAvatar(child: Icon(Icons.flag_rounded)),
+                        ),
+                      ),
                     for (final request in located)
                       homeMarker(
                         pickupPoint(request.latitude, request.longitude)!,
@@ -545,16 +686,21 @@ class _PickupMapScreenState extends State<PickupMapScreen>
                     width: double.infinity,
                     child: StartRouteButton(
                       user: widget.user,
-                      requests: tripStops,
+                      requests: fullTrip,
                       tripId: widget.tripId,
+                      origin: collectorBase,
                     ),
                   ),
                 ),
               SizedBox(
                 height: selected != null ? 170 : 160,
                 child: all.isEmpty
-                    ? const Center(
-                        child: Text('No pickups awaiting collection.'),
+                    ? Center(
+                        child: Text(
+                          nearbyOnly && pending.isNotEmpty
+                              ? 'No pinned pickups within $radiusKm km. Open All pickups to see the rest.'
+                              : 'No pickups awaiting collection.',
+                        ),
                       )
                     : ListView(
                         padding: const EdgeInsets.symmetric(horizontal: 12),

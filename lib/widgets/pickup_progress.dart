@@ -17,6 +17,9 @@ class PickupProgress extends StatelessWidget {
       _ => 0,
     };
     final missed = request.status == 'missed';
+    final motion = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 200);
     final steps = [
       ('Request saved', dateLabel(request.createdAt)),
       (
@@ -57,17 +60,21 @@ class PickupProgress extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(
-                    missed && index == 1
-                        ? Icons.event_busy_outlined
-                        : index <= current
-                        ? Icons.check_circle_rounded
-                        : Icons.radio_button_unchecked,
-                    color: missed && index == 1
-                        ? scheme.error
-                        : index <= current
-                        ? scheme.primary
-                        : scheme.onSurfaceVariant,
+                  AnimatedSwitcher(
+                    duration: motion,
+                    child: Icon(
+                      missed && index == 1
+                          ? Icons.event_busy_outlined
+                          : index <= current
+                          ? Icons.check_circle_rounded
+                          : Icons.radio_button_unchecked,
+                      key: ValueKey((index <= current, missed && index == 1)),
+                      color: missed && index == 1
+                          ? scheme.error
+                          : index <= current
+                          ? scheme.primary
+                          : scheme.onSurfaceVariant,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(

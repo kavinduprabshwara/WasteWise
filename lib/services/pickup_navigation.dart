@@ -20,7 +20,11 @@ String pickupDestination(CollectionRequest request) {
       : '${point.latitude},${point.longitude}';
 }
 
-Uri pickupDirections(List<CollectionRequest> stops, {int maxStops = 4}) {
+Uri pickupDirections(
+  List<CollectionRequest> stops, {
+  int maxStops = 4,
+  LatLng? origin,
+}) {
   if (maxStops < 1 ||
       maxStops > 9 ||
       stops.isEmpty ||
@@ -36,6 +40,7 @@ Uri pickupDirections(List<CollectionRequest> stops, {int maxStops = 4}) {
   }
   return Uri.https('www.google.com', '/maps/dir/', {
     'api': '1',
+    if (origin != null) 'origin': '${origin.latitude},${origin.longitude}',
     'destination': pickupDestination(stops.last),
     'travelmode': 'driving',
     'dir_action': 'navigate',
@@ -52,19 +57,30 @@ Uri pickupDirections(List<CollectionRequest> stops, {int maxStops = 4}) {
 List<List<CollectionRequest>> navigationGroups(
   List<CollectionRequest> stops, {
   int maxStops = 4,
+  LatLng? origin,
 }) {
   if (maxStops < 1 || maxStops > 9) throw ArgumentError.value(maxStops);
   final groups = <List<CollectionRequest>>[];
   var current = <CollectionRequest>[];
   for (final stop in stops) {
-    if (pickupDirections([stop], maxStops: maxStops).toString().length > 2000) {
+    final partOrigin = groups.isEmpty ? origin : null;
+    if (pickupDirections(
+          [stop],
+          maxStops: maxStops,
+          origin: current.isEmpty ? partOrigin : null,
+        ).toString().length >
+        2000) {
       throw const WorkflowFailure(
         'A pickup address is too long for Google Maps. Save a home pin and try again.',
       );
     }
     final candidate = [...current, stop];
     if (candidate.length > maxStops ||
-        pickupDirections(candidate, maxStops: maxStops).toString().length >
+        pickupDirections(
+              candidate,
+              maxStops: maxStops,
+              origin: partOrigin,
+            ).toString().length >
             2000) {
       groups.add(current);
       current = [stop];

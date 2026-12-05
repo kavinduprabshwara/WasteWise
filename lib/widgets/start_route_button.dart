@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 import '../models/collection.dart';
+import '../preferences.dart';
 import '../services/google_maps_launcher.dart';
 import '../services/pickup_navigation.dart';
 import 'cloud_widgets.dart';
@@ -10,11 +12,13 @@ class StartRouteButton extends StatefulWidget {
     required this.user,
     required this.requests,
     this.tripId,
+    this.origin,
     this.launcher = const GoogleMapsLauncher(),
   });
   final UserProfile user;
   final List<CollectionRequest> requests;
   final String? tripId;
+  final LatLng? origin;
   final GoogleMapsLauncher launcher;
 
   @override
@@ -99,9 +103,18 @@ class _StartRouteButtonState extends State<StartRouteButton> {
     required bool native,
   }) async {
     final limit = native ? 9 : 4;
-    final groups = navigationGroups(stops, maxStops: limit);
+    final base =
+        widget.origin ??
+        (widget.user.role == UserRole.collector
+            ? PreferencesScope.maybeOf(context)?.collectorBase(widget.user.id)
+            : null);
+    final groups = navigationGroups(stops, maxStops: limit, origin: base);
     Future<bool> launch(List<CollectionRequest> part) {
-      final uri = pickupDirections(part, maxStops: limit);
+      final uri = pickupDirections(
+        part,
+        maxStops: limit,
+        origin: identical(part, groups.first) ? base : null,
+      );
       return native
           ? widget.launcher.openNative(uri)
           : widget.launcher.openBrowser(uri);

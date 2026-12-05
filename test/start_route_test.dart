@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:wastewise/models/collection.dart';
 import 'package:wastewise/services/google_maps_launcher.dart';
 import 'package:wastewise/services/pickup_navigation.dart';
@@ -155,6 +156,7 @@ void main() {
     FakeMaps maps,
     List<CollectionRequest> rows, {
     String? tripId,
+    LatLng? origin,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -163,6 +165,7 @@ void main() {
             user: profile(UserRole.collector),
             requests: rows,
             tripId: tripId,
+            origin: origin,
             launcher: maps,
           ),
         ),
@@ -209,7 +212,7 @@ void main() {
     tester,
   ) async {
     final maps = FakeMaps();
-    await mount(tester, maps, homes(11));
+    await mount(tester, maps, homes(11), origin: const LatLng(6.05, 80.22));
     expect(find.textContaining('11 pickups are included'), findsOneWidget);
     await tester.tap(find.text('Part 1 · stops 1–9'));
     await tester.pumpAndSettle();
@@ -217,6 +220,8 @@ void main() {
     await tester.tap(find.text('Part 2 · stops 10–11'));
     await tester.pumpAndSettle();
     expect(maps.nativeUrls.length, 2);
+    expect(maps.nativeUrls.first.queryParameters['origin'], '6.05,80.22');
+    expect(maps.nativeUrls.last.queryParameters['origin'], isNull);
     expect(
       maps.nativeUrls.last.queryParameters['destination'],
       pickupDestination(homes(11).last),
