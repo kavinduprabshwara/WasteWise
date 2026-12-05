@@ -1,6 +1,6 @@
 # WasteWise development handover
 
-Updated 22 November 2026. Owner: S.T. Kavindu Prabashwara, 2022ICTS28. TICT3153 ICT Expo 5.0.
+Updated 5 December 2026. Owner: S.T. Kavindu Prabashwara, 2022ICTS28. TICT3153 ICT Expo 5.0.
 Authoritative folder: D:\NebulaBloom\wastewise. Read AGENTS.md and README.md before edits.
 Flutter 3.41.7 / Dart 3.11.5; English UI, forest green/mint Material 3 theme.
 
@@ -124,3 +124,9 @@ Web main.dart.js generated22Nov22:18; release APK generated22Nov22:25,57,772,594
 Google Maps URL-intent checks on the earlier connected phone returned Status ok, but the route UI was not reliably observed before the user switched apps. One screenshot inadvertently showed an unrelated app; that newly-created temporary screenshot was deleted, and no content is used or committed. For future phone screenshots, first verify Maps/WasteWise is foreground (dumpsys may use topResumedActivity rather than mResumedActivity). Xiaomi still blocks input injection; ask the user for an actual tap if needed, never bypass it. Real driven navigation and representative-user sessions remain unverified.
 
 Keep verified development steps committed and pushed automatically with short plain-English messages, as requested by the user. Do not stage the unrelated untracked root PNG. One-off route generators under C:/Users/ADMIN/Documents/Codex have already run; never rerun them. Use git log/status for the authoritative final checkpoint.
+
+## Next checks — 5 December
+
+Local and GitHub `main` both pointed to `6a4364f` (`Add trip routes`) at the start of this checkpoint. The `1.0.0+5` release APK is still available. ADB listed no phone, and the owner said they would connect it later. The last observed installed build is `1.0.0+4`.
+
+The [Android route checklist](docs/testing/TESTING_PLAN.md#android-route-checklist) specifies the sample trips, expected results and evidence to record for the whole-trip preview, Google Maps route parts, missing pins and outdoor GPS. Once the phone is connected, install with `adb install -r`, verify the package version, and run the checklist. Record the device results and representative-user sessions when they occur. Those observations remain pending.

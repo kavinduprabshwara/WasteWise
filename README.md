@@ -42,7 +42,7 @@ An animated welcome screen opens before sign-in. **Get started** opens login, or
 - The Android app has been installed and opened on the connected phone. The user created the owner account there and coordinator access has been granted.
 - **74 Flutter tests** and **31 Firestore security/workflow scenarios** passed. Static analysis found no issues. Updated rules are deployed.
 - Animated Welcome, Get started/login and Dark mode persistence passed live browser checks with no page errors. The corrected release APK was installed on the connected phone.
-- Android **1.0.0+5** APK and fresh web output are built. The last observed phone installation is **1.0.0+4**; installing the new APK is pending because the phone is currently disconnected. Live checks also passed free automatic assignment, the saved home pin/GPS UI (simulated test GPS/tiles), and the measured receipt view.
+- Android **1.0.0+5** APK and web output are available. The last observed phone installation is **1.0.0+4**. The owner deferred the update until the phone is reconnected. Follow the [Android route checklist](docs/testing/TESTING_PLAN.md#android-route-checklist) after installing. Live checks previously passed free automatic assignment, the saved home pin/GPS UI (simulated test GPS/tiles), and the measured receipt view.
 - Live browser checks passed the complete four-role workflow: resident request → scheduling → missed/reschedule → collected → measured receipt → report and live resident updates. A separate check saved an optional photo and verified persistence after refresh. Temporary test accounts/data were removed; no browser page errors occurred.
 - Guest practice mode remains an explicit, session-only exploration option. Signed-in accounts use Firebase.
 

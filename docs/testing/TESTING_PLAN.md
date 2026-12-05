@@ -130,4 +130,16 @@ All61 Flutter tests passed; the routing/map subset was rerun after final attribu
 - Android package inspected: **versionCode5/versionName1.0.0**,57,772,594 bytes. Fresh web output is generated. Phone installation is pending reconnection; last observed installed version remains+4.
 - Google Maps external URL intents returned Status ok on the phone. A multi-stop route screen was not observed reliably before the user switched away. This is not an end-to-end app-button or driven-navigation pass. No participant session or real collection is claimed.
 
-Manual follow-up: connect the phone and install+5 without clearing app data. Open an assigned trip, confirm all home pins/road route, then tap Start route. Inspect every destination in Google Maps; return for later route parts when required. Check actual GPS/navigation outdoors and record the observation honestly.
+## Android route checklist
+
+Use an authorized Android phone with internet access and location permission. Install `1.0.0+5` with `adb install -r` to preserve app data. Confirm the installed version, then sign in with a sample Collector account. Use fictional pickups pinned to public locations. Prepare two trips for the same collector, with at least two pinned stops in the first trip. Use ten or more stops in one trip to exercise native Google Maps route parts. Include one sample pickup without a home pin to check the address warning.
+
+| ID | Check | Expected result |
+| --- | --- | --- |
+| A01 | Open the first trip map from the Collector dashboard. | The map fits the trip's numbered home pins and shows a road line through its pinned pending stops. With a location fix, the map shows the collector's current position. |
+| A02 | Select a home, tap **Show trip route**, then use the trip selector on the map opened from **Open pickup map**. | The home approach changes back to the whole-trip preview. The new preview visits only the selected trip's homes. |
+| A03 | Tap **Start route** and inspect the stops in Google Maps. Return to WasteWise and open any remaining parts. | Every pending stop appears in order across the parts. Native Google Maps uses up to nine destinations per part. If opened in a browser, parts use up to four. |
+| A04 | Start a route with a pickup labelled **Pin missing**. | The in-app preview skips the missing pin. The launch warns that Google Maps will use the address. Cancelling leaves WasteWise open. |
+| A05 | With the map open, walk safely outdoors and observe the GPS marker. If a test drive is arranged, have a passenger observe Google Maps guidance. | The marker follows new fixes in WasteWise. Google Maps guides the driver along the expected route for its current part. Record movement and guidance separately from the launch. |
+
+For each check, record the build, date, case ID, result (Pass, Fail or Pending), observed behaviour and any issue. Keep account details and private locations out of shared evidence. These are device checks. Use the separate usability observation sheet for representative-user sessions.
