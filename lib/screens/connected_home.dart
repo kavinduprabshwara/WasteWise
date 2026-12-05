@@ -99,7 +99,7 @@ class _ConnectedHomeState extends State<ConnectedHome> {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text(
-          'Pickup request saved. Open its details for the confirmed date and collector.',
+          'Pickup request saved. Open its details to see the current status.',
         ),
       ),
     );

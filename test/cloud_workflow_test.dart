@@ -307,6 +307,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      expect(find.text('Open pickup map'), findsNothing);
+      expect(find.text('Start route'), findsNothing);
       await tester.ensureVisible(find.byKey(const Key('connected-request')));
       await tester.tap(find.byKey(const Key('connected-request')));
       await tester.pumpAndSettle();
@@ -316,10 +318,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(repo.submissions, 1);
       expect(repo.submitted!['address'], '12 Test Road');
+      expect(repo.submitted!['area'], profile(UserRole.resident).area);
       expect(find.byType(CollectionDetailScreen), findsOneWidget);
       expect(find.textContaining('not a confirmed booking'), findsOneWidget);
       expect(find.text('Record centre receipt'), findsNothing);
       expect(find.text('Mark collected'), findsNothing);
+      expect(find.text('Directions to this home'), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
@@ -344,6 +348,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Last scheduled date'), findsOneWidget);
+    expect(find.text('Directions to this home'), findsOneWidget);
   });
   testWidgets(
     'summary uses received weights and excludes unreceived estimates',

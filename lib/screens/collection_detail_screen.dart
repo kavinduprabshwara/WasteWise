@@ -247,18 +247,19 @@ class _CollectionDetailScreenState extends State<CollectionDetailScreen> {
                         ),
                     DetailLine('Receipt date', dateLabel(r.receivedAt)),
                   ],
-                  OutlinedButton.icon(
-                    onPressed: () => act(() async {
-                      final uri = pickupDirections([r]);
-                      if (!await const GoogleMapsLauncher().open(uri)) {
-                        throw const WorkflowFailure(
-                          'Unable to open maps on this device.',
-                        );
-                      }
-                    }),
-                    icon: const Icon(Icons.map_outlined),
-                    label: const Text('Directions to this home'),
-                  ),
+                  if (coordinator || collector)
+                    OutlinedButton.icon(
+                      onPressed: () => act(() async {
+                        final uri = pickupDirections([r]);
+                        if (!await const GoogleMapsLauncher().open(uri)) {
+                          throw const WorkflowFailure(
+                            'Unable to open maps on this device.',
+                          );
+                        }
+                      }),
+                      icon: const Icon(Icons.map_outlined),
+                      label: const Text('Directions to this home'),
+                    ),
                   if (r.photo.isNotEmpty) ...[
                     const SizedBox(height: 20),
                     photo(r.photo),

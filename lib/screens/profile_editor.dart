@@ -157,6 +157,9 @@ class _ProfileEditorState extends State<ProfileEditor> {
                           ? TextInputType.phone
                           : TextInputType.text,
                       decoration: InputDecoration(
+                        helperText: entry.key == 'area'
+                            ? 'Neighbourhood or town for your pickups'
+                            : null,
                         labelText:
                             entry.key == 'address' &&
                                 [

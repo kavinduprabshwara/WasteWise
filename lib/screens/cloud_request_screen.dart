@@ -221,7 +221,10 @@ class _CloudRequestScreenState extends State<CloudRequestScreen> {
                     controller: area,
                     enabled: !busy,
                     maxLength: 60,
-                    decoration: const InputDecoration(labelText: 'Area'),
+                    decoration: const InputDecoration(
+                      labelText: 'Area',
+                      helperText: 'Neighbourhood or town for this pickup',
+                    ),
                     validator: (v) => v == null || v.trim().isEmpty
                         ? 'Enter the area.'
                         : null,
