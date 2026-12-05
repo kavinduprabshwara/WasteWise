@@ -42,6 +42,7 @@ class _PickupMapScreenState extends State<PickupMapScreen>
   final controller = MapController();
   late final road = RoutePreview(widget.routeService ?? RoadRouteService());
   List<LatLng?> routeStops = [];
+  List<LatLng> homePoints = [];
   late final requests = widget.repository.watchRequests(widget.user);
   StreamSubscription<Position>? gps;
   Position? position;
@@ -53,7 +54,11 @@ class _PickupMapScreenState extends State<PickupMapScreen>
       tileError = false;
   String? routeTripKey;
   int locationGeneration = 0;
-  bool foreground = true, trackingRequested = false, fitNextRoute = true;
+  bool foreground = true,
+      showingDetails = false,
+      trackingRequested = false,
+      fitNextRoute = true;
+  bool get mapVisible => foreground && !showingDetails;
   @override
   void initState() {
     super.initState();
@@ -67,11 +72,17 @@ class _PickupMapScreenState extends State<PickupMapScreen>
     if (ready && fitNextRoute && road.route != null) {
       fitNextRoute = false;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || !foreground || road.route == null) return;
+        if (!mounted || !mapVisible || road.route == null) return;
         follow = false;
         controller.fitCamera(
           CameraFit.bounds(
-            bounds: LatLngBounds.fromPoints(road.route!.points),
+            bounds: LatLngBounds.fromPoints([
+              ...road.route!.points,
+              if (widget.tripId == null &&
+                  routeTripKey == null &&
+                  selectedId == null)
+                ...homePoints,
+            ]),
             padding: const EdgeInsets.all(48),
             maxZoom: 17,
           ),
@@ -93,24 +104,44 @@ class _PickupMapScreenState extends State<PickupMapScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     foreground = state == AppLifecycleState.resumed;
-    if (!foreground) {
+    syncTracking();
+  }
+
+  void syncTracking() {
+    if (!mapVisible) {
       road.pause();
       locationGeneration++;
       gps?.cancel();
       gps = null;
-      if (mounted) {
-        setState(() {
-          locating = false;
-          tracking = false;
-        });
-      }
+      setState(() {
+        locating = false;
+        tracking = false;
+      });
     } else if (trackingRequested) {
-      startGps();
+      startGps(followLocation: follow);
     }
   }
 
+  Future<void> openPickupDetails(CollectionRequest request) async {
+    if (!mapVisible) return;
+    showingDetails = true;
+    syncTracking();
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CollectionDetailScreen(
+          repository: widget.repository,
+          user: widget.user,
+          requestId: request.id,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    showingDetails = false;
+    syncTracking();
+  }
+
   void updatePosition(Position value) {
-    if (!mounted || !foreground) return;
+    if (!mounted || !mapVisible) return;
     setState(() {
       position = value;
       locationError = null;
@@ -124,7 +155,7 @@ class _PickupMapScreenState extends State<PickupMapScreen>
   }
 
   Future<void> startGps({bool followLocation = true}) async {
-    if (locating || !foreground) return;
+    if (locating || !mapVisible) return;
     trackingRequested = true;
     final generation = ++locationGeneration;
     setState(() {
@@ -133,18 +164,20 @@ class _PickupMapScreenState extends State<PickupMapScreen>
     });
     try {
       final current = await widget.location.current();
-      if (!mounted || !foreground || generation != locationGeneration) return;
+      if (!mounted || !mapVisible || generation != locationGeneration) return;
       setState(() {
         tracking = true;
         follow = followLocation;
       });
       updatePosition(current);
       await gps?.cancel();
-      if (!mounted || !foreground || generation != locationGeneration) return;
+      if (!mounted || !mapVisible || generation != locationGeneration) return;
       gps = widget.location.changes().listen(
-        updatePosition,
+        (value) {
+          if (generation == locationGeneration) updatePosition(value);
+        },
         onError: (Object error) {
-          if (mounted) {
+          if (mounted && generation == locationGeneration) {
             setState(() {
               locationError =
                   'Location updates stopped. Tap My location to retry.';
@@ -154,7 +187,7 @@ class _PickupMapScreenState extends State<PickupMapScreen>
         },
       );
     } catch (error) {
-      if (mounted) {
+      if (mounted && generation == locationGeneration) {
         setState(() {
           locationError = workflowError(error);
           tracking = false;
@@ -191,43 +224,48 @@ class _PickupMapScreenState extends State<PickupMapScreen>
           return Center(child: Text(workflowError(snapshot.error!)));
         }
         if (!snapshot.hasData) return const LoadingView();
-        final all =
-            snapshot.data!
-                .where(
-                  (r) =>
-                      (widget.tripId == null || r.tripId == widget.tripId) &&
-                      (widget.user.role != UserRole.collector ||
-                          r.collectorId == widget.user.id),
-                )
-                .toList()
-              ..sort((a, b) => a.reference.compareTo(b.reference));
+        final all = pendingRouteStops(
+          widget.user,
+          snapshot.data!,
+          tripId: widget.tripId,
+        );
         final located = all
             .where((r) => pickupPoint(r.latitude, r.longitude) != null)
             .toList();
-        final scheduled = all.where((r) => r.status == 'scheduled').toList();
-        final trips = routeTrips(pendingRouteStops(widget.user, all));
-        final activeTrip = trips.containsKey(routeTripKey)
-            ? routeTripKey
-            : trips.keys.firstOrNull;
+        final trips = routeTrips(all);
+        if (!trips.containsKey(routeTripKey)) routeTripKey = null;
+        final activeTrip = routeTripKey ?? trips.keys.firstOrNull;
         final tripStops = trips[activeTrip] ?? <CollectionRequest>[];
         final pinnedStops = tripStops
             .where((r) => pickupPoint(r.latitude, r.longitude) != null)
             .toList();
         final selected = all.where((r) => r.id == selectedId).firstOrNull;
+        if (selected == null) selectedId = null;
         final points = located
             .map((r) => pickupPoint(r.latitude, r.longitude)!)
             .toList();
+        homePoints = points;
+        final otherTripPoints = [
+          if (selected == null)
+            for (final trip in trips.entries)
+              if (trip.key != activeTrip)
+                trip.value
+                    .map((r) => pickupPoint(r.latitude, r.longitude))
+                    .whereType<LatLng>()
+                    .toList(),
+        ];
         final selectedStops = selected != null ? [selected] : pinnedStops;
         routeStops = selectedStops
             .map((r) => pickupPoint(r.latitude, r.longitude))
             .toList();
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && foreground) {
+          if (mounted && mapVisible) {
             road.update(
               tracking && position != null
                   ? LatLng(position!.latitude, position!.longitude)
                   : null,
               routeStops,
+              otherTrips: otherTripPoints,
             );
           }
         });
@@ -240,7 +278,7 @@ class _PickupMapScreenState extends State<PickupMapScreen>
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      '${located.length} home pins · ${scheduled.length} awaiting pickup',
+                      '${located.length} home pins · ${all.length} awaiting pickup',
                     ),
                     if (widget.tripId == null && trips.length > 1)
                       DropdownButton<String>(
@@ -263,12 +301,23 @@ class _PickupMapScreenState extends State<PickupMapScreen>
                           follow = false;
                         }),
                       ),
-                    Text(
-                      selected != null
-                          ? 'Selected home route'
-                          : 'Trip route · ${pinnedStops.length} pinned homes${pinnedStops.length < tripStops.length ? ' · ${tripStops.length - pinnedStops.length} unpinned pickups excluded from road preview' : ''}',
-                      style: const TextStyle(fontSize: 12),
-                    ),
+                    if (all.isNotEmpty)
+                      Text(
+                        selected != null
+                            ? 'Selected home route'
+                            : 'Trip route · ${pinnedStops.length} pinned homes${pinnedStops.length < tripStops.length ? ' · ${tripStops.length - pinnedStops.length} unpinned pickups excluded from road preview' : ''}',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    if (selected == null && trips.length > 1)
+                      const Text(
+                        'Blue: selected trip · Purple: other trips',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                    if (selected == null && road.otherRoutesUnavailable)
+                      const Text(
+                        'Some trip routes could not load. Tap refresh to retry.',
+                        style: TextStyle(fontSize: 12),
+                      ),
                     if (located.length < all.length)
                       Text(
                         '${all.length - located.length} pickups have no saved pin. Directions use their address; confirm it before travelling.',
@@ -318,12 +367,22 @@ class _PickupMapScreenState extends State<PickupMapScreen>
                               ? null
                               : () {
                                   setState(() => follow = false);
-                                  if (points.length == 1) {
-                                    controller.move(points.first, 17);
+                                  final overview = [
+                                    ...points,
+                                    if (selected == null) ...[
+                                      ...?road.route?.points,
+                                      for (final route in road.otherRoutes)
+                                        ...route.points,
+                                    ],
+                                  ];
+                                  if (overview.length == 1) {
+                                    controller.move(overview.first, 17);
                                   } else {
                                     controller.fitCamera(
                                       CameraFit.bounds(
-                                        bounds: LatLngBounds.fromPoints(points),
+                                        bounds: LatLngBounds.fromPoints(
+                                          overview,
+                                        ),
                                         padding: const EdgeInsets.all(45),
                                         maxZoom: 17,
                                       ),
@@ -338,7 +397,8 @@ class _PickupMapScreenState extends State<PickupMapScreen>
                   ],
                 ),
               ),
-              if (routeStops.isNotEmpty)
+              if (routeStops.isNotEmpty ||
+                  otherTripPoints.any((points) => points.isNotEmpty))
                 Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
@@ -357,10 +417,10 @@ class _PickupMapScreenState extends State<PickupMapScreen>
                         ),
                       Expanded(
                         child: Text(
-                          road.loading
-                              ? 'Finding driving route…'
-                              : road.route != null
+                          road.route != null
                               ? '${(road.route!.metres / 1000).toStringAsFixed(1)} km · approx. ${(road.route!.seconds / 60).ceil()} min${road.route!.offRoadPin ? '\nA pin is off mapped roads; check the final approach.' : ''}'
+                              : road.loading
+                              ? 'Finding driving route…'
                               : road.message ?? 'Driving route',
                           style: const TextStyle(fontSize: 12),
                         ),
@@ -393,6 +453,7 @@ class _PickupMapScreenState extends State<PickupMapScreen>
                                   )
                                 : null,
                             routeStops,
+                            otherTrips: otherTripPoints,
                             force: true,
                           ),
                           icon: const Icon(Icons.refresh),
@@ -406,6 +467,9 @@ class _PickupMapScreenState extends State<PickupMapScreen>
                   points: points,
                   tileProvider: widget.tileProvider,
                   roadLine: road.route?.points ?? const [],
+                  otherRoadLines: selected == null && trips.length > 1
+                      ? road.otherRoutes.map((route) => route.points).toList()
+                      : const [],
                   onReady: () {
                     ready = true;
                     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -489,7 +553,9 @@ class _PickupMapScreenState extends State<PickupMapScreen>
               SizedBox(
                 height: selected != null ? 170 : 160,
                 child: all.isEmpty
-                    ? const Center(child: Text('No pickups in this map yet.'))
+                    ? const Center(
+                        child: Text('No pickups awaiting collection.'),
+                      )
                     : ListView(
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         children: [
@@ -504,19 +570,11 @@ class _PickupMapScreenState extends State<PickupMapScreen>
                                   overflow: TextOverflow.ellipsis,
                                 ),
                                 subtitle: Text(
-                                  '${request.address}\n${request.statusLabel}${pickupPoint(request.latitude, request.longitude) == null ? ' · Pin missing' : ''}',
+                                  '${request.address}\n${titleCase(request.area)} · ${dateLabel(request.confirmedDate)}${pickupPoint(request.latitude, request.longitude) == null ? ' · Pin missing' : ''}',
                                   maxLines: 3,
                                 ),
                                 isThreeLine: true,
-                                onTap: () => Navigator.of(context).push(
-                                  MaterialPageRoute<void>(
-                                    builder: (_) => CollectionDetailScreen(
-                                      repository: widget.repository,
-                                      user: widget.user,
-                                      requestId: request.id,
-                                    ),
-                                  ),
-                                ),
+                                onTap: () => openPickupDetails(request),
                                 trailing: IconButton(
                                   tooltip: 'Directions to this home',
                                   icon: const Icon(Icons.directions),

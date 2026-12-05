@@ -17,6 +17,7 @@ class PickupMap extends StatelessWidget {
     this.onTileError,
     this.tileProvider,
     this.roadLine = const [],
+    this.otherRoadLines = const [],
   });
   final MapController controller;
   final List<LatLng> points;
@@ -25,6 +26,7 @@ class PickupMap extends StatelessWidget {
   final VoidCallback? onReady, onGesture, onTileError;
   final TileProvider? tileProvider;
   final List<LatLng> roadLine;
+  final List<List<LatLng>> otherRoadLines;
   @override
   Widget build(BuildContext context) => FlutterMap(
     mapController: controller,
@@ -57,16 +59,25 @@ class PickupMap extends StatelessWidget {
         maxNativeZoom: 19,
         errorTileCallback: (_, _, _) => onTileError?.call(),
       ),
-      if (roadLine.length > 1)
+      if (roadLine.length > 1 || otherRoadLines.isNotEmpty)
         PolylineLayer(
           polylines: [
-            Polyline(
-              points: roadLine,
-              color: const Color(0xFF1967D2),
-              strokeWidth: 5,
-              borderColor: Colors.white,
-              borderStrokeWidth: 2,
-            ),
+            for (final line in otherRoadLines)
+              Polyline(
+                points: line,
+                color: const Color(0xFF8145A9),
+                strokeWidth: 4,
+                borderColor: Colors.white,
+                borderStrokeWidth: 2,
+              ),
+            if (roadLine.length > 1)
+              Polyline(
+                points: roadLine,
+                color: const Color(0xFF1967D2),
+                strokeWidth: 5,
+                borderColor: Colors.white,
+                borderStrokeWidth: 2,
+              ),
           ],
         ),
       MarkerLayer(markers: markers),
@@ -135,7 +146,7 @@ class PickupMap extends StatelessWidget {
                     style: TextStyle(fontSize: 11, color: Colors.black87),
                   ),
                 ),
-                if (roadLine.isNotEmpty)
+                if (roadLine.isNotEmpty || otherRoadLines.isNotEmpty)
                   Wrap(
                     alignment: WrapAlignment.end,
                     children: [

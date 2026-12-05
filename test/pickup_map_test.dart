@@ -61,6 +61,14 @@ class SampleRoadService extends RoadRouteService {
   }
 }
 
+class LiveMapRepository extends FakeRepository {
+  final updates = StreamController<List<CollectionRequest>>();
+
+  @override
+  Stream<List<CollectionRequest>> watchRequests(UserProfile user) =>
+      updates.stream;
+}
+
 void main() {
   test(
     'coordinates validate without inventing a point for a missing address',
@@ -209,6 +217,60 @@ void main() {
     },
   );
   testWidgets(
+    'pickup details pause map GPS and returning keeps the map camera',
+    (tester) async {
+      final repo = FakeRepository()
+        ..rows.add(
+          CollectionRequest('pinned01', {
+            ...requestData('scheduled'),
+            'latitude': 6.053,
+            'longitude': 80.221,
+          }),
+        );
+      final gps = SampleGps();
+      addTearDown(gps.updates.close);
+      final road = SampleRoadService();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PickupMapScreen(
+            repository: repo,
+            user: profile(UserRole.collector),
+            location: gps,
+            tileProvider: BlankTiles(),
+            routeService: road,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
+      const centre = LatLng(6.056, 80.23);
+      map.mapController!.move(centre, 15);
+      await tester.pumpAndSettle();
+      expect(gps.updates.hasListener, isTrue);
+      final routesBeforeDetails = road.calls.length;
+      expect(routesBeforeDetails, greaterThan(0));
+
+      await tester.tap(find.text('WW-PINNED01 · Test Resident'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pickup details'), findsOneWidget);
+      expect(gps.updates.hasListener, isFalse);
+      gps.updates.add(at(6.07));
+      await tester.pump(const Duration(seconds: 2));
+      expect(road.calls, hasLength(routesBeforeDetails));
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(gps.updates.hasListener, isTrue);
+      expect(find.textContaining('Live GPS'), findsOneWidget);
+      expect(map.mapController!.camera.center, centre);
+      expect(map.mapController!.camera.zoom, 15);
+      gps.updates.add(at(6.057));
+      await tester.pumpAndSettle();
+      final markers = tester.widget<MarkerLayer>(find.byType(MarkerLayer));
+      expect(markers.markers.last.point.latitude, 6.057);
+    },
+  );
+  testWidgets(
     'all eleven house pins and their road route appear on the same map',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844);
@@ -260,34 +322,38 @@ void main() {
     },
   );
   testWidgets(
-    'map trip selector routes only the selected trip while retaining all pins',
+    'map shows every pending trip and removes pins and routes as pickups finish',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      final repo = FakeRepository()
-        ..rows.addAll([
-          CollectionRequest('first', {
-            ...requestData('scheduled'),
-            'latitude': 6.05,
-            'longitude': 80.22,
-          }),
-          CollectionRequest('second', {
-            ...requestData('scheduled'),
-            'tripId': 'trip2',
-            'area': 'fort',
-            'latitude': 6.06,
-            'longitude': 80.23,
-          }),
-          CollectionRequest('third', {
-            ...requestData('scheduled'),
-            'tripId': 'trip2',
-            'area': 'fort',
-            'latitude': 6.07,
-            'longitude': 80.24,
-          }),
-        ]);
+      final repo = LiveMapRepository();
+      addTearDown(repo.updates.close);
+      final first = CollectionRequest('first', {
+        ...requestData('scheduled'),
+        'latitude': 6.05,
+        'longitude': 80.22,
+      });
+      final second = CollectionRequest('second', {
+        ...requestData('scheduled'),
+        'tripId': 'trip2',
+        'area': 'fort',
+        'latitude': 6.06,
+        'longitude': 80.23,
+      });
+      final third = CollectionRequest('third', {
+        ...requestData('scheduled'),
+        'tripId': 'trip2',
+        'area': 'fort',
+        'latitude': 6.07,
+        'longitude': 80.24,
+      });
+      CollectionRequest collected(CollectionRequest request) =>
+          CollectionRequest(request.id, {
+            ...request.data,
+            'status': 'collected',
+          });
       final roads = SampleRoadService(), gps = SampleGps();
       addTearDown(gps.updates.close);
       await tester.pumpWidget(
@@ -301,13 +367,20 @@ void main() {
           ),
         ),
       );
+      repo.updates.add([first, second, third]);
       await tester.pumpAndSettle();
-      expect(roads.calls.last.length, 1);
+      await tester.pump(const Duration(milliseconds: 1200));
+      await tester.pumpAndSettle();
+      expect(roads.calls.map((stops) => stops.length), [1, 2]);
+      final layer = find.byType(PolylineLayer);
+      expect(tester.widget<PolylineLayer>(layer).polylines, hasLength(2));
       await tester.tap(find.byType(DropdownButton<String>));
       await tester.pumpAndSettle();
       await tester.tap(find.textContaining('Fort ·').last);
       await tester.pumpAndSettle();
-      expect(roads.calls.last, [
+      await tester.pump(const Duration(milliseconds: 1200));
+      await tester.pumpAndSettle();
+      expect(roads.calls[2], [
         const LatLng(6.06, 80.23),
         const LatLng(6.07, 80.24),
       ]);
@@ -315,6 +388,35 @@ void main() {
         tester.widget<MarkerLayer>(find.byType(MarkerLayer)).markers.length,
         4,
       );
+      expect(
+        tester.widget<PolylineLayer>(layer).polylines.last.points,
+        contains(const LatLng(6.07, 80.24)),
+      );
+
+      repo.updates.add([first, collected(second), third]);
+      await tester.pumpAndSettle();
+      expect(
+        find.byTooltip('WW-SECOND, Test Resident, Scheduled'),
+        findsNothing,
+      );
+      expect(find.text('2 home pins · 2 awaiting pickup'), findsOneWidget);
+      expect(
+        tester.widget<PolylineLayer>(layer).polylines.last.points,
+        contains(const LatLng(6.07, 80.24)),
+      );
+      expect(roads.calls.last, [const LatLng(6.07, 80.24)]);
+
+      repo.updates.add([first, collected(second), collected(third)]);
+      await tester.pumpAndSettle();
+      expect(find.byType(DropdownButton<String>), findsNothing);
+      expect(tester.widget<PolylineLayer>(layer).polylines, hasLength(1));
+      expect(find.text('Start route'), findsOneWidget);
+
+      repo.updates.add([collected(first), collected(second), collected(third)]);
+      await tester.pumpAndSettle();
+      expect(layer, findsNothing);
+      expect(find.text('Start route'), findsNothing);
+      expect(find.text('No pickups awaiting collection.'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
