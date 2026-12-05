@@ -176,3 +176,15 @@ Request cards are built as they come into view. Search still covers all loaded r
 The dashboard photo was made with the built-in ImageGen tool and bundled as `assets/dashboard/resident-recycling.webp`. Generation prompt follows.
 
 > Photorealistic natural editorial dashboard photo for a household recycling pickup app. Vertical 4:5 composition, a tidy contemporary Sri Lankan home entryway in midday light with an unbranded muted sage open crate holding clean clear plastic bottles, paper and folded cardboard, warm beige plaster and leafy plant shadows. Frame the recyclables and crate prominently in the center with breathing room. Tactile natural materials, subtle film texture, forest green and warm sand tones. No people, no text, no logos, no watermark.
+
+### Environmental benefits and About WasteWise
+
+Version `1.0.0+9` adds two screens under Settings. Environmental benefits explains natural resources, landfill diversion, energy use and production emissions in detail, with material-specific sections and a link to [EPA recycling guidance](https://www.epa.gov/recycle/recycling-basics-and-benefits). Examples are general environmental explanations. WasteWise does not calculate per-pickup sustainability figures.
+
+About WasteWise keeps the product name prominent, with a small **Developed by NebulaBloom** credit beside the cloud-and-plant symbol from the owner-supplied logo. The owner confirmed the spelling **NebulaBloom** and requested the public contact `nebulabloom2k25@gmail.com`. The page credits S.T. Kavindu Prabashwara, shows **© 2026 NebulaBloom**, and links to the Flutter licence list. The original PNG is unchanged. The app uses `assets/brand/nebulabloom-logo.webp` and applies the symbol crop in the UI.
+
+The environmental landscape was made with the built-in ImageGen tool and is bundled as `assets/environment/forest-river.webp`. Generation prompt follows.
+
+> Photorealistic natural editorial photograph for a recycling app's environmental benefits page. Wide landscape frame, a winding blue-green river flowing through lush Sri Lankan lowland tropical forest, seen from above. Layered emerald canopies, soft late-afternoon light and gentle mist at the far edge, rich natural textures, restrained colour and strong visual depth. The river and trees should stay recognisable in a wide banner crop and in a tighter central crop. This is an evocative landscape, with no people, buildings, text, logos, or watermarks.
+
+All 82 Flutter tests passed with clean static analysis. The narrow dark-mode Settings navigation test covers both pages and the exact company credit, year and email. Three rendered previews were visually inspected across mobile and desktop sizes. The local Android APK and web builds passed with both images bundled. The APK metadata reports version code 9 and version name 1.0.0. Physical phone checks remain pending.

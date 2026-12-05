@@ -116,6 +116,44 @@ void main() {
     expect(find.text('How WasteWise uses your data'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+  testWidgets('settings opens the environmental benefits and About pages', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(theme: buildTheme(dark: true), home: const SettingsScreen()),
+    );
+    final benefits = find.text('Environmental benefits');
+    await tester.ensureVisible(benefits);
+    await tester.pumpAndSettle();
+    await tester.tap(benefits);
+    await tester.pumpAndSettle();
+    expect(find.text('How recycling helps the planet'), findsOneWidget);
+    expect(find.text('Conserve natural resources'), findsOneWidget);
+    await tester.ensureVisible(find.text('Read the EPA recycling guide'));
+    await tester.pumpAndSettle();
+    expect(find.text('A second life for everyday materials'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    final about = find.text('About WasteWise');
+    await tester.ensureVisible(about);
+    await tester.pumpAndSettle();
+    await tester.tap(about);
+    await tester.pumpAndSettle();
+    final developerCredit = find.text('Developed by NebulaBloom');
+    expect(developerCredit, findsOneWidget);
+    expect(tester.widget<Text>(developerCredit).style?.fontSize, 12);
+    expect(find.text('S.T. Kavindu Prabashwara'), findsOneWidget);
+    final email = find.text('nebulabloom2k25@gmail.com');
+    await tester.ensureVisible(email);
+    expect(email, findsOneWidget);
+    expect(find.text('© 2026 NebulaBloom'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('dark surfaces and fixed pastel panels keep contrasting text', (
     tester,
   ) async {

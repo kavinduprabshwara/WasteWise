@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../preferences.dart';
 import '../widgets/common.dart';
+import 'about_screen.dart';
+import 'environmental_benefits_screen.dart';
 import 'privacy_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -77,6 +79,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(builder: (_) => const PrivacyScreen()),
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          Surface(
+            padding: EdgeInsets.zero,
+            child: ListTile(
+              leading: const Icon(Icons.eco_outlined),
+              title: const Text('Environmental benefits'),
+              subtitle: const Text('How recycling helps the planet'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const EnvironmentalBenefitsScreen(),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          Surface(
+            padding: EdgeInsets.zero,
+            child: ListTile(
+              leading: const Icon(Icons.info_outline),
+              title: const Text('About WasteWise'),
+              subtitle: Text(
+                'Developed by $wasteWisePublisher',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const AboutScreen()),
               ),
             ),
           ),

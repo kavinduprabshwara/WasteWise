@@ -91,7 +91,7 @@ Record each task as Completed / Completed with help / Not completed. Aim for mai
 
 ## Acceptance
 
-The latest Flutter run passed 81 tests and static analysis found no issues. The last Firestore run passed 31 security/workflow scenarios. The full sample workflow produces correct status/history and received-weight totals. Roles cannot self-promote or access other residents' records. Preferred dates remain unconfirmed until scheduling. Usability issues are recorded and addressed before the final demonstration.
+The latest Flutter run passed 82 tests and static analysis found no issues. The last Firestore run passed 31 security/workflow scenarios. The full sample workflow produces correct status/history and received-weight totals. Roles cannot self-promote or access other residents' records. Preferred dates remain unconfirmed until scheduling. Usability issues are recorded and addressed before the final demonstration.
 
 ## Additional user requests after proposal approval
 
@@ -132,7 +132,7 @@ All61 Flutter tests passed; the routing/map subset was rerun after final attribu
 
 ## Android route checklist
 
-Use an authorized Android phone with internet access and location permission. Install `1.0.0+8` with `adb install -r` using the local phone APK to preserve app data. Confirm the installed version, then sign in with a sample Collector account. Use fictional pickups pinned to public locations. Prepare two trips for the same collector, with at least two pinned stops in the first trip. Use ten or more stops in one trip to exercise native Google Maps route parts. Use an older address-only sample pickup to check the missing-pin warning when one is available.
+Use an authorized Android phone with internet access and location permission. Install `1.0.0+9` with `adb install -r` using the local phone APK to preserve app data. Confirm the installed version, then sign in with a sample Collector account. Use fictional pickups pinned to public locations. Prepare two trips for the same collector, with at least two pinned stops in the first trip. Use ten or more stops in one trip to exercise native Google Maps route parts. Use an older address-only sample pickup to check the missing-pin warning when one is available.
 
 | ID | Check | Expected result |
 | --- | --- | --- |
@@ -146,5 +146,6 @@ Use an authorized Android phone with internet access and location permission. In
 | A08 | As a resident, reopen a request form with a saved profile pin. Change the pickup address, then use current location or tap the new entrance and save. | The original address uses its saved pin. Changing the address clears that pin. The form requires a new pin before submitting and the collector sees the new position. |
 | A09 | Check each role's Overview, open a secondary tab and a detail screen, then use the app and Android Back controls. | The detail screen closes onto the same tab. Back from the tab returns to Overview. Status counts and shortcuts open the expected views. |
 | A10 | With the app open and no pending saves, disconnect internet access and attempt to load a screen that needs the network. Restore connectivity and retry when prompted. | A connection error offers a clear retry action. Cached data may remain available. After reconnecting, the app resumes loading current data. |
+| A11 | Open **Environmental benefits** and **About WasteWise** from Settings. Scroll to the end of each page and return with Back. | Both pages and their images are readable. About WasteWise shows NebulaBloom, the developer, the email and the copyright year. **Copy email** copies the displayed address. |
 
 For each check, record the build, date, case ID, result (Pass, Fail or Pending), observed behaviour and any issue. Keep account details and private locations out of shared evidence. These are device checks. Use the separate usability observation sheet for representative-user sessions.

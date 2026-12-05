@@ -43,14 +43,18 @@ Long request lists build visible cards as you scroll and search across the full 
 
 Open **Privacy and data** during resident registration or from **Settings** to see how WasteWise handles profile details, pickup records, photos and map coordinates.
 
+**Settings → Environmental benefits** explains how recycling can conserve resources, divert waste, save energy and reduce production emissions, with examples for plastic, paper and cardboard. The page includes an [EPA recycling reference](https://www.epa.gov/recycle/recycling-basics-and-benefits).
+
+**Settings → About WasteWise** shows the NebulaBloom logo, credits S.T. Kavindu Prabashwara, displays **© 2026 NebulaBloom**, and offers a copy button for the public contact email `nebulabloom2k25@gmail.com`.
+
 ## Current development checkpoint
 
 - Firebase web and Android apps, email/password authentication and Firestore are configured.
 - Profiles, requests, area trips, assignments, missed/rescheduled pickups, centre receipts, summaries and coordinator-created staff accounts are implemented.
 - The Android app has been installed and opened on the connected phone. The user created the owner account there and coordinator access has been granted.
-- **81 Flutter tests** passed and static analysis found no issues. The local Firestore demo project previously passed **31 security/workflow scenarios**. Updated rules are deployed.
+- **82 Flutter tests** passed and static analysis found no issues. The local Firestore demo project previously passed **31 security/workflow scenarios**. Updated rules are deployed.
 - Animated Welcome, Get started/login and Dark mode persistence passed live browser checks with no page errors. The corrected release APK was installed on the connected phone.
-- The Android **1.0.0+8** local phone APK and web application builds passed. The last observed phone installation is **1.0.0+4**. The owner deferred the update until the phone is reconnected. Follow the [Android checklist](docs/testing/TESTING_PLAN.md#android-route-checklist) after installing. Live checks previously passed free automatic assignment, the saved home pin/GPS UI (simulated test GPS/tiles), and the measured receipt view.
+- The Android **1.0.0+9** local phone APK and web application builds passed. The last observed phone installation is **1.0.0+4**. The owner deferred the update until the phone is reconnected. Follow the [Android checklist](docs/testing/TESTING_PLAN.md#android-route-checklist) after installing. Live checks previously passed free automatic assignment, the saved home pin/GPS UI (simulated test GPS/tiles), and the measured receipt view.
 - Live browser checks passed the complete four-role workflow: resident request → scheduling → missed/reschedule → collected → measured receipt → report and live resident updates. A separate check saved an optional photo and verified persistence after refresh. Temporary test accounts/data were removed; no browser page errors occurred.
 - Guest practice mode remains an explicit, session-only exploration option. Signed-in accounts use Firebase.
 
