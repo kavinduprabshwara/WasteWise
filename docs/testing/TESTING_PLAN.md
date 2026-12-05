@@ -91,7 +91,7 @@ Record each task as Completed / Completed with help / Not completed. Aim for mai
 
 ## Acceptance
 
-The latest Flutter run passed 75 tests and static analysis found no issues. The last Firestore run passed 31 security/workflow scenarios. The full sample workflow produces correct status/history and received-weight totals. Roles cannot self-promote or access other residents' records. Preferred dates remain unconfirmed until scheduling. Usability issues are recorded and addressed before the final demonstration.
+The latest Flutter run passed 78 tests and static analysis found no issues. The last Firestore run passed 31 security/workflow scenarios. The full sample workflow produces correct status/history and received-weight totals. Roles cannot self-promote or access other residents' records. Preferred dates remain unconfirmed until scheduling. Usability issues are recorded and addressed before the final demonstration.
 
 ## Additional user requests after proposal approval
 
@@ -132,7 +132,7 @@ All61 Flutter tests passed; the routing/map subset was rerun after final attribu
 
 ## Android route checklist
 
-Use an authorized Android phone with internet access and location permission. Install `1.0.0+6` with `adb install -r` to preserve app data. Confirm the installed version, then sign in with a sample Collector account. Use fictional pickups pinned to public locations. Prepare two trips for the same collector, with at least two pinned stops in the first trip. Use ten or more stops in one trip to exercise native Google Maps route parts. Include one sample pickup without a home pin to check the address warning.
+Use an authorized Android phone with internet access and location permission. Install `1.0.0+7` with `adb install -r` using the local phone APK to preserve app data. Confirm the installed version, then sign in with a sample Collector account. Use fictional pickups pinned to public locations. Prepare two trips for the same collector, with at least two pinned stops in the first trip. Use ten or more stops in one trip to exercise native Google Maps route parts. Use an older address-only sample pickup to check the missing-pin warning when one is available.
 
 | ID | Check | Expected result |
 | --- | --- | --- |
@@ -142,5 +142,7 @@ Use an authorized Android phone with internet access and location permission. In
 | A04 | Start a route with a pickup labelled **Pin missing**. | The in-app preview skips the missing pin. The launch warns that Google Maps will use the address. Cancelling leaves WasteWise open. |
 | A05 | With the map open, walk safely outdoors and observe the GPS marker. If a test drive is arranged, have a passenger observe Google Maps guidance. | The marker follows new fixes in WasteWise. Google Maps guides the driver along the expected route for its current part. Record movement and guidance separately from the launch. |
 | A06 | Open a sample pickup's details from the map. Mark it collected and go back. Repeat for the last pending home in that trip. | GPS pauses while details cover the map and resumes on return. The collected pins leave the map after saving. The trip line and selector entry leave once all its pickups are finished. Pickup records remain available in Trips and Pickups. |
+| A07 | In the Collector map, use the flag to place a base. Switch between **10 km**, **20 km**, **50 km**, and **All pickups**. Include sample stops on each side of a boundary. | The circle and visible pins follow the selected radius. Routes start at the base. **Start route** still includes every assigned stop in the selected trip. The base remains saved when the map is reopened on the same device. |
+| A08 | As a resident, reopen a request form with a saved profile pin. Change the pickup address, then use current location or tap the new entrance and save. | The original address uses its saved pin. Changing the address clears that pin. The form requires a new pin before submitting and the collector sees the new position. |
 
 For each check, record the build, date, case ID, result (Pass, Fail or Pending), observed behaviour and any issue. Keep account details and private locations out of shared evidence. These are device checks. Use the separate usability observation sheet for representative-user sessions.

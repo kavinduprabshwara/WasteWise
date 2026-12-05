@@ -146,3 +146,23 @@ The submitted proposal's core workflow is implemented across the four roles. The
 The outstanding proposal objective is representative-user evaluation. Use the existing observation sheet to record task completion, time, help needed and feedback for each role. Rehearse the Expo demo with separate sample accounts and data. The ten-record fixture should total 7.75 kg from two receipts. The latest native map and navigation checks remain pending separately.
 
 Section 6 calls for comparison with existing tools. The [Eco Friends FAQ](https://www.ecofriends.lk/faq.html) describes requests by recyclable category and pickup-date notifications. WasteWise's demonstration should show its own operator workflow from area trip and collector assignment through missed-pickup rescheduling, centre receipt and measured-weight reporting. Use the published FAQ as evidence of the public-facing features it describes and the usability session for WasteWise task feedback.
+
+### App completion before public launch
+
+The owner confirmed that the intended outcome is a public release for real users. The owner then deferred choosing a distribution channel and asked to finish the app first. Keep the no-payment decision. The real collection operator, supported areas and public support contact still need confirmation before public pickup intake.
+
+Residents enter their neighbourhood or town in the profile. The pickup form reuses the saved area and address, and automatic planning groups by the submitted area name. Resident Overview already supports new requests, active pickups, statuses and links to collection history and receipts. Collector routes and the all-trip map are staff tools. Individual home directions now appear for the assigned collector and coordinator. Residents can still add an optional home pin.
+
+Added **Privacy and data** in resident registration and Settings, with current account, photo and map data practices. The public notice, contact and account deletion handling still need the operator's details. Production Android builds require a managed signing key. Local phone builds explicitly opt in to the existing debug signing identity with `WASTEWISE_LOCAL_SIGNING=true`. Use a clean device for first production-signed installation testing.
+
+The local Firestore emulator passed 31 scenarios under `demo-wastewise`. The run used only local test data. Flutter verification passed 76 tests with clean analysis. The latest physical phone installation and representative-user evaluation are still pending.
+
+### Collector base, home pins and app appearance
+
+The collector can choose a base using the flag in the map. There is no fixed collection centre location yet. The base is saved on the device for that collector. The map shows assigned pending homes in a straight-line radius with choices of 10 km (default), 20 km, 50 km and All pickups. Older unpinned and out-of-radius pickups remain accessible through All pickups. The first navigation part starts at the base, and subsequent parts continue from device location. Start route includes the whole selected trip even when the map is filtered. Automatic assignment still uses area and date.
+
+The resident request form requires a valid home pin, reuses a saved profile pin, and clears it if the address is edited. The resident can use current location and adjust it, or place the entrance manually. Existing address-only pickups retain directions. This changes the app form while retaining compatibility with the current Firestore records and rules.
+
+The launcher and web icons now use the original WasteWise leaf and green theme. Pickup progress, the pin indicator and the receipt badge use short animations that respect the device's reduced-motion setting.
+
+Version `1.0.0+7` passed 78 Flutter tests and static analysis is clean. Automated cases cover the 10, 20 and 50 km filters, the base as the first navigation origin, preserving later route parts, and clearing a resident's old pin after the address changes. The local Android APK and web builds passed. `aapt` confirmed version code 7 and the packaged icon matches the new source asset. The collector base and new home pin flow still need an actual Android check.

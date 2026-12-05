@@ -10,7 +10,7 @@ A Flutter Android app and web dashboard for coordinating recyclable pickups.
 
 WasteWise එකෙන් නිවසේ වෙන් කරලා තියෙන plastic, paper සහ cardboard එකතු කරන්න request එකක් යවන්න පුළුවන්. System එක area සහ preferred date අනුව trip එකක් සහ collector කෙනෙක් ස්වයංක්‍රීයව පවරනවා. Coordinator කෙනෙකුට ඒවා වෙනස් කරන්නත් පුළුවන්. Collector pickup එක collected හෝ missed ලෙස සටහන් කරනවා. Recycling centre එකට ලැබුණාම staff කෙනෙක් ඇත්තටම මැනපු බර දාලා receipt එක සටහන් කරනවා. Resident කෙනාට මේ ප්‍රගතිය account එකෙන් බලන්න පුළුවන්.
 
-This is an academic system for one operator, one recycling centre and a sample service area. Its software records real account/data changes in Firebase. Physical collections require an operating collection partner; the project does not claim that a service is already operating.
+WasteWise is designed for one collection operator and one recycling centre. Development uses a sample service area. A public launch requires an operator and service area that can handle real pickup requests.
 
 ## Roles and features
 
@@ -31,18 +31,22 @@ A missed pickup becomes **Missed** and remains open for coordinator rescheduling
 
 Changes are saved with an audit event. Request updates and their history events are atomic. Centre receipt and request completion are also atomic, preventing duplicate receipts and invalid status jumps.
 
+Residents enter their neighbourhood or town in **Settings → Your profile → Area**. A new pickup starts with that area and saved address. The planner groups requests by the saved area name. Residents set a home pin before submitting. A saved pin is reused for the saved address. If the address changes, choose a pin for the new address. Collector routing appears in the Collector dashboard and Coordinator trip tools. Residents track requests, dates, history and receipts in their own dashboard.
+
 ## Opening the app and appearance
 
 An animated welcome screen opens before sign-in. **Get started** opens login, or restores the dashboard when the account is already signed in. **Settings → Dark mode** changes the whole app appearance and saves the choice on the device. Settings is available from both Welcome and the signed-in dashboard.
+
+Open **Privacy and data** during resident registration or from **Settings** to see how WasteWise handles profile details, pickup records, photos and map coordinates.
 
 ## Current development checkpoint
 
 - Firebase web and Android apps, email/password authentication and Firestore are configured.
 - Profiles, requests, area trips, assignments, missed/rescheduled pickups, centre receipts, summaries and coordinator-created staff accounts are implemented.
 - The Android app has been installed and opened on the connected phone. The user created the owner account there and coordinator access has been granted.
-- **75 Flutter tests** passed and static analysis found no issues. The latest recorded Firestore run passed **31 security/workflow scenarios**. Updated rules are deployed.
+- **78 Flutter tests** passed and static analysis found no issues. The local Firestore demo project passed **31 security/workflow scenarios**. Updated rules are deployed.
 - Animated Welcome, Get started/login and Dark mode persistence passed live browser checks with no page errors. The corrected release APK was installed on the connected phone.
-- Android **1.0.0+6** APK and web builds passed. The last observed phone installation is **1.0.0+4**. The owner deferred the update until the phone is reconnected. Follow the [Android route checklist](docs/testing/TESTING_PLAN.md#android-route-checklist) after installing. Live checks previously passed free automatic assignment, the saved home pin/GPS UI (simulated test GPS/tiles), and the measured receipt view.
+- The Android **1.0.0+7** local phone APK and web builds passed. The last observed phone installation is **1.0.0+4**. The owner deferred the update until the phone is reconnected. Follow the [Android route checklist](docs/testing/TESTING_PLAN.md#android-route-checklist) after installing. Live checks previously passed free automatic assignment, the saved home pin/GPS UI (simulated test GPS/tiles), and the measured receipt view.
 - Live browser checks passed the complete four-role workflow: resident request → scheduling → missed/reschedule → collected → measured receipt → report and live resident updates. A separate check saved an optional photo and verified persistence after refresh. Temporary test accounts/data were removed; no browser page errors occurred.
 - Guest practice mode remains an explicit, session-only exploration option. Signed-in accounts use Firebase.
 
@@ -60,11 +64,11 @@ Collectors are considered available when published from trusted Collector accoun
 
 ## Maps and receipts
 
-- **Profile / Request pickup → Choose home pin on map:** use current location or tap the house entrance, then save. Check GPS accuracy and adjust the pin. Saved profile coordinates are reused for new requests.
+- **Profile / Request pickup → Choose home pin on map:** use current location or tap the house entrance, then save. Check GPS accuracy and adjust the pin. New requests require a pin. Saved profile coordinates are reused until the pickup address is edited.
 - **Collector overview → Open pickup map** shows pending pickups from all assigned trips. **Trips → Open trip map** opens a single trip. Use **My location** or **Show all homes** to change the view. After a saved **Collected** or **Missed** update, the pickup leaves the map. The trip disappears from the map after its last pending pickup. Its records stay available under Pickups and Trips.
-- Requests without coordinates are listed clearly as **Pin missing** and use address directions; the app does not invent a house position.
+- In the Collector map, tap the flag to choose or change a **Collector base**. Its pin is saved on the device for that account. Choose **10 km** (default), **20 km**, **50 km**, or **All pickups**. The circle uses straight-line distance from the base. This filters the map without changing assigned trips or pickup dates. Older pickups without coordinates are available under **All pickups** and use address directions.
 - The overview draws a separate OSRM road line through each trip's pinned pending homes. The selected trip is blue with numbered stops and an estimated distance/time. Other trips are purple and use the GPS fix at the time their previews were loaded. Select the area/date to change the active trip. Select a home to preview its approach, then use **Show trip route** to restore the trip lines. Missing pins are excluded from road previews. Routes follow the app's stop order and use returned road geometry.
-- **Collector overview / Trips / pickup map → Start route:** opens Google Maps from the current location through the selected trip’s pending pickups. If several trips exist, choose one first. Android targets the installed Google Maps app explicitly; otherwise use an external browser. Native route parts contain at most **nine destinations**, browser parts at most **four**. Longer trips keep every stop in clearly numbered parts; return to WasteWise to open the next part. Long encoded addresses may require smaller parts. Missing pins require an address warning before opening. Google Maps may show its own route preview or Start action. Individual home directions remain available.
+- **Collector overview / Trips / pickup map → Start route:** opens Google Maps through the selected trip’s pending pickups. With a collector base, the first part starts there. Later parts use the device location. Every assigned stop in the selected trip stays in the navigation, including stops outside the selected radius. Native Google Maps parts contain at most **nine destinations** and browser parts at most **four**. Long encoded addresses may require smaller parts. Older requests with missing pins show an address warning. Google Maps may show its own route preview or Start action.
 - GPS and route requests pause while pickup details cover the map or the app is backgrounded. GPS resumes when the map is visible again. WasteWise does not store the collector’s GPS in Firestore. Google Maps handles its own navigation while open.
 - **Received pickup → View centre receipt:** measured material totals and receipt date, with a Copy receipt action. Pending pickups cannot produce receipts.
 
@@ -122,13 +126,20 @@ flutter devices
 flutter run -d <device-id>
 ```
 
-For an installable release APK:
+For an Android release APK, configure `android/key.properties` with `storeFile`, `storePassword`, `keyAlias` and `keyPassword`. Resolve a relative `storeFile` path from `android/`. Keep this file and the keystore private and back up the production key securely.
 
 ```powershell
 flutter build apk --release
 ```
 
-The academic Android build currently uses the template's debug signing configuration. A separately managed production signing key is needed before a store release.
+For a local phone check against an existing debug-signed installation, explicitly opt in to debug signing for the build and then clear the option:
+
+```powershell
+$env:WASTEWISE_LOCAL_SIGNING = 'true'
+try { flutter build apk --release } finally { Remove-Item Env:WASTEWISE_LOCAL_SIGNING }
+```
+
+Use the same production signing identity for later Android updates. Android treats the production signature as different from the existing test signature. Test builds use the same package name, so install the first production build on a clean test device or verify a migration path before replacing an existing local install.
 
 The project uses Kotlin 2.4.21 with Gradle 8.14 and AGP 8.11.1 for compatibility with the Firebase Android libraries. Kotlin incremental compilation is disabled because plugin sources are cached on C: while this project is on D:.
 
@@ -176,6 +187,12 @@ firebase emulators:exec --only firestore --project demo-wastewise "node test/fir
 ```
 
 The tests check role access, owner-filtered queries, attempted privilege escalation, invalid requests, collector assignments, complete/missed/rescheduled workflows, atomic audit history, valid measured weights and duplicate receipt prevention.
+
+## Public release preparation
+
+Public distribution is deferred while the app is completed. Before launch, confirm the operator, supported areas, team and public support contact. Check Android and browser workflows with representative users, including location permissions, the all-trip map and Google Maps handoff. Confirm an appropriate routing provider and publish the privacy notice and account deletion process. The in-app **Privacy and data** screen documents current behaviour.
+
+Choose the public distribution channel when these decisions are ready. Android distribution uses a managed signing key. A hosted web release can use Firebase Hosting within Spark quotas. If Google Play is chosen, check the account, testing and user-data requirements. [Android signing](https://developer.android.com/studio/publish/app-signing) · [Firebase Hosting quotas](https://firebase.google.com/docs/hosting/usage-quotas-pricing) · [Google Play user data](https://support.google.com/googleplay/android-developer/answer/10144311)
 
 ## Code map
 
