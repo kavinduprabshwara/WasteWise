@@ -130,3 +130,19 @@ Keep verified development steps committed and pushed automatically with short pl
 Local and GitHub `main` both pointed to `6a4364f` (`Add trip routes`) at the start of this checkpoint. The `1.0.0+5` release APK is still available. ADB listed no phone, and the owner said they would connect it later. The last observed installed build is `1.0.0+4`.
 
 The [Android route checklist](docs/testing/TESTING_PLAN.md#android-route-checklist) specifies the sample trips, expected results and evidence to record for the whole-trip preview, Google Maps route parts, missing pins and outdoor GPS. Once the phone is connected, install with `adb install -r`, verify the package version, and run the checklist. Record the device results and representative-user sessions when they occur. Those observations remain pending.
+
+### All-trip collector map
+
+The owner requested one map for all pending trips, with road lines and automatic removal after collection. Version `1.0.0+6` displays separate OSRM previews for each pending trip. Blue identifies the trip used by **Start route**. Purple shows other trips. Native Google Maps opens externally using a Maps URL. Embedded Google Maps requires a billing-enabled Google Cloud project, so OpenStreetMap remains the in-app map.
+
+The map uses the existing request stream. Only scheduled pickups appear, so collected or missed pickups disappear on update, and the trip leaves the map when its last scheduled pickup is finished. History stays available in the app. Road previews load sequentially and reuse other-trip geometry. GPS and routing pause when pickup details cover the map, and GPS resumes on return while preserving the camera view.
+
+All 75 Flutter tests passed and static analysis found no issues. The tests include simulated request updates that remove finished routes and simulated GPS pause/resume when opening and closing details. They use sample coordinates and mocked road geometry. Android and web release builds passed. The APK is version code 6, version name 1.0.0. The phone remains deferred by the owner.
+
+### Proposal review
+
+The submitted proposal's core workflow is implemented across the four roles. The preliminary stack listed Firebase Cloud Storage. Optional photos are implemented as compact Firestore attachments, with photo persistence previously verified in a browser. The project's expansion adds free automatic planning, foreground collector GPS and road previews within the existing one-operator scope.
+
+The outstanding proposal objective is representative-user evaluation. Use the existing observation sheet to record task completion, time, help needed and feedback for each role. Rehearse the Expo demo with separate sample accounts and data. The ten-record fixture should total 7.75 kg from two receipts. The latest native map and navigation checks remain pending separately.
+
+Section 6 calls for comparison with existing tools. The [Eco Friends FAQ](https://www.ecofriends.lk/faq.html) describes requests by recyclable category and pickup-date notifications. WasteWise's demonstration should show its own operator workflow from area trip and collector assignment through missed-pickup rescheduling, centre receipt and measured-weight reporting. Use the published FAQ as evidence of the public-facing features it describes and the usability session for WasteWise task feedback.

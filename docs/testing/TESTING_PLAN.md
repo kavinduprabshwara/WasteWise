@@ -2,7 +2,7 @@
 
 ## Lecturer feedback
 
-Decision: **Approved**. Keep trip planning simple by grouping requests by area. Add a testing plan with sample pickup data. This plan follows that feedback; automatic routing and live vehicle tracking remain outside scope.
+Decision: **Approved**. Keep trip planning simple by grouping requests by area. Add a testing plan with sample pickup data. The app previews roads in the planned stop order and uses GPS while the collector map is visible.
 
 ## Purpose
 
@@ -40,7 +40,7 @@ Expected report: **2 received pickups, 7.75 kg total**: Plastic 2.50 kg, Paper 1
 | F05 | Attach a compact optional image | Image saves with the request and remains after reopening. |
 | F06 | Plan a Fort trip and a Richmond Hill trip | Each automatic or manual trip has one area, collector and collection date. No route optimisation is performed. |
 | F07 | Submit sample01 with an available collector | Reuse the nearest Fort trip within three days or create one on the preferred date. Save a confirmed date/collector atomically; reject a wrong-area/forged assignment. |
-| F08 | Collector opens the trip map | Only accessible homes appear; missing pins are listed honestly; current GPS updates while visible; each home can open Google Maps navigation. |
+| F08 | Collector opens the pickup map | Assigned pending pickups appear across trips. Pinned homes have road previews when GPS and routing are available. Unpinned pickups stay listed, and each pickup can open directions in Google Maps. |
 | F09 | Mark sample04 Missed with a reason | Reason is saved; request remains open; centre receipt is unavailable. |
 | F10 | Coordinator reschedules sample06 | New assignment/date are recorded with history; collector can act again. |
 | F11 | Mark a scheduled pickup Collected | Centre staff can now record its receipt; preferred bags remain estimates. |
@@ -91,13 +91,13 @@ Record each task as Completed / Completed with help / Not completed. Aim for mai
 
 ## Acceptance
 
-61 Flutter tests and 31 Firestore security/workflow scenarios currently pass; static analysis is clean. Required tests and analysis must also pass after later changes. The full sample workflow produces correct status/history and received-weight totals. Roles cannot self-promote or access other residents' records. Preferred dates remain unconfirmed until scheduling. Usability issues are recorded and addressed before the final demonstration.
+The latest Flutter run passed 75 tests and static analysis found no issues. The last Firestore run passed 31 security/workflow scenarios. The full sample workflow produces correct status/history and received-weight totals. Roles cannot self-promote or access other residents' records. Preferred dates remain unconfirmed until scheduling. Usability issues are recorded and addressed before the final demonstration.
 
 ## Additional user requests after proposal approval
 
 The user asked for automatic collector/date assignment on the free Firebase plan, manual staff overrides, in-app home pins and foreground collector GPS. This expands the original implementation without adding automatic route optimisation, an AI model or resident-facing live tracking. Test new submissions with no available collector, a matching trip, a nearby-date trip, concurrent same-area requests and invalid assignments. Check navigation groups cover every pending stop. Human GPS/road-navigation behaviour must be checked on a phone; simulated GPS/tile tests verify UI behaviour only.
 
-## Current recorded results
+## Earlier recorded results
 
 - 61 Flutter tests passed; static analysis clean.
 - 31 Firestore security/workflow scenarios passed; updated rules deployed.
@@ -106,7 +106,7 @@ The user asked for automatic collector/date assignment on the free Firebase plan
 - Fresh web/release APK builds passed; Android1.0.0+3 installed/opened on the connected phone. Receipt mobile layout visually inspected.
 - Real moving-phone GPS, Google Maps road navigation and representative-user sessions require human observation. The observation sheet above remains unfilled; no participant feedback is claimed.
 
-Native user check: the owner confirmed that Use my current location places the pin near the correct location. The screenshot displayed approximate GPS accuracy around330m, so the home entrance should still be checked manually. Continuous outdoor movement/navigation and representative-user sessions remain unverified. User also reported sparse road labels and is deciding whether to configure embedded Google Maps; no map provider/billing change has occurred.
+Native user check: the owner confirmed that **Use my current location** placed the pin near the correct location. The screenshot displayed approximate GPS accuracy around 330 m, so the home entrance should still be checked manually. The owner reported sparse road labels and chose OpenStreetMap inside the app with external Google Maps directions. Continuous outdoor movement/navigation and representative-user sessions remain unverified.
 
 
 ## Road-route and map-controls checks
@@ -132,14 +132,15 @@ All61 Flutter tests passed; the routing/map subset was rerun after final attribu
 
 ## Android route checklist
 
-Use an authorized Android phone with internet access and location permission. Install `1.0.0+5` with `adb install -r` to preserve app data. Confirm the installed version, then sign in with a sample Collector account. Use fictional pickups pinned to public locations. Prepare two trips for the same collector, with at least two pinned stops in the first trip. Use ten or more stops in one trip to exercise native Google Maps route parts. Include one sample pickup without a home pin to check the address warning.
+Use an authorized Android phone with internet access and location permission. Install `1.0.0+6` with `adb install -r` to preserve app data. Confirm the installed version, then sign in with a sample Collector account. Use fictional pickups pinned to public locations. Prepare two trips for the same collector, with at least two pinned stops in the first trip. Use ten or more stops in one trip to exercise native Google Maps route parts. Include one sample pickup without a home pin to check the address warning.
 
 | ID | Check | Expected result |
 | --- | --- | --- |
-| A01 | Open the first trip map from the Collector dashboard. | The map fits the trip's numbered home pins and shows a road line through its pinned pending stops. With a location fix, the map shows the collector's current position. |
-| A02 | Select a home, tap **Show trip route**, then use the trip selector on the map opened from **Open pickup map**. | The home approach changes back to the whole-trip preview. The new preview visits only the selected trip's homes. |
+| A01 | From the Collector dashboard, tap **Open pickup map**. | Pending homes from both trips appear together. With a location fix, both road lines and the GPS marker appear. The selected trip is blue and the other is purple. |
+| A02 | Select a home, tap **Show trip route**, then use the trip selector. | The home approach changes back to the trip lines. The newly selected trip becomes blue and its stops are numbered. Both trips are still on the map. |
 | A03 | Tap **Start route** and inspect the stops in Google Maps. Return to WasteWise and open any remaining parts. | Every pending stop appears in order across the parts. Native Google Maps uses up to nine destinations per part. If opened in a browser, parts use up to four. |
 | A04 | Start a route with a pickup labelled **Pin missing**. | The in-app preview skips the missing pin. The launch warns that Google Maps will use the address. Cancelling leaves WasteWise open. |
 | A05 | With the map open, walk safely outdoors and observe the GPS marker. If a test drive is arranged, have a passenger observe Google Maps guidance. | The marker follows new fixes in WasteWise. Google Maps guides the driver along the expected route for its current part. Record movement and guidance separately from the launch. |
+| A06 | Open a sample pickup's details from the map. Mark it collected and go back. Repeat for the last pending home in that trip. | GPS pauses while details cover the map and resumes on return. The collected pins leave the map after saving. The trip line and selector entry leave once all its pickups are finished. Pickup records remain available in Trips and Pickups. |
 
 For each check, record the build, date, case ID, result (Pass, Fail or Pending), observed behaviour and any issue. Keep account details and private locations out of shared evidence. These are device checks. Use the separate usability observation sheet for representative-user sessions.
