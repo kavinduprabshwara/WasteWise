@@ -1,3 +1,4 @@
+import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -9,6 +10,21 @@ plugins {
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+val signingPropertiesFile = rootProject.file("key.properties")
+val signingProperties = Properties().apply {
+    if (signingPropertiesFile.isFile) {
+        signingPropertiesFile.inputStream().use { load(it) }
+    }
+}
+val releaseKeystore = signingProperties.getProperty("storeFile")
+    ?.takeIf { it.isNotBlank() }
+    ?.let { rootProject.file(it) }
+val productionSigningReady = releaseKeystore?.isFile == true &&
+    listOf("storePassword", "keyAlias", "keyPassword").all {
+        !signingProperties.getProperty(it).isNullOrBlank()
+    }
+val useLocalSigning = providers.environmentVariable("WASTEWISE_LOCAL_SIGNING").orNull == "true"
 
 android {
     namespace = "lk.wastewise.wastewise"
@@ -31,13 +47,38 @@ android {
         versionName = flutter.versionName
     }
 
-    buildTypes {
-        release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+    signingConfigs {
+        if (productionSigningReady) {
+            create("production") {
+                storeFile = releaseKeystore
+                storePassword = signingProperties.getProperty("storePassword")
+                keyAlias = signingProperties.getProperty("keyAlias")
+                keyPassword = signingProperties.getProperty("keyPassword")
+            }
         }
     }
+
+    buildTypes {
+        release {
+            signingConfig = if (useLocalSigning) {
+                signingConfigs.getByName("debug")
+            } else {
+                signingConfigs.findByName("production")
+            }
+        }
+    }
+}
+
+val verifyReleaseSigning by tasks.registering {
+    doLast {
+        check(productionSigningReady || useLocalSigning) {
+            "Set up android/key.properties and a release keystore. " +
+                "For a local phone test only, opt in with WASTEWISE_LOCAL_SIGNING=true."
+        }
+    }
+}
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    dependsOn(verifyReleaseSigning)
 }
 
 kotlin {
