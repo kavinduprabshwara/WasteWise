@@ -67,8 +67,8 @@ class AboutScreen extends StatelessWidget {
                         heightFactor: 0.44,
                         child: Image.asset(
                           'assets/brand/nebulabloom-logo.webp',
-                          width: 44,
-                          height: 44,
+                          width: 56,
+                          height: 56,
                           excludeFromSemantics: true,
                         ),
                       ),

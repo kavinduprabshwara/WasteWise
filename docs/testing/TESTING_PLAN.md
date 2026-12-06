@@ -132,7 +132,7 @@ All61 Flutter tests passed; the routing/map subset was rerun after final attribu
 
 ## Android route checklist
 
-Use an authorized Android phone with internet access and location permission. Install `1.0.0+9` with `adb install -r` using the local phone APK to preserve app data. Confirm the installed version, then sign in with a sample Collector account. Use fictional pickups pinned to public locations. Prepare two trips for the same collector, with at least two pinned stops in the first trip. Use ten or more stops in one trip to exercise native Google Maps route parts. Use an older address-only sample pickup to check the missing-pin warning when one is available.
+Use an authorized Android phone with internet access and location permission. Install `1.0.0+10` with `adb install -r` using the local phone APK to preserve app data. Confirm the installed version, then sign in with a sample Collector account. Use fictional pickups pinned to public locations. Prepare two trips for the same collector, with at least two pinned stops in the first trip. Use ten or more stops in one trip to exercise native Google Maps route parts. Use an older address-only sample pickup to check the missing-pin warning when one is available.
 
 | ID | Check | Expected result |
 | --- | --- | --- |
