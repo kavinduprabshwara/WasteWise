@@ -15,15 +15,17 @@ For a different Firebase project, sign in to Firebase CLI and run FlutterFire co
 
 ## Accounts and staff
 
-Public registration always creates a Resident profile. The agreed initial coordinator account is `nebulabloom2k25@gmail.com`; the user has created its profile and trusted coordinator setup has completed.
+Public registration always creates a Resident profile. A trusted administrator assigns the Coordinator role to the intended account. A temporary Coordinator was created for demonstration testing after the previous accounts were removed on 20 December 2026.
 
 For a fresh project, a trusted project administrator can run the following after the initial account and profile exist:
 
 ```powershell
-node tools/set_coordinator.cjs nebulabloom2k25@gmail.com
+npm install --prefix work/tooling/firebase firebase-tools@15.35.0
+.\work\tooling\firebase\node_modules\.bin\firebase.cmd login
+node tools/set_coordinator.cjs coordinator.test@example.com
 ```
 
-This tool uses the developer's Firebase CLI login. Install `firebase-tools` under ignored `work/tooling/firebase`, or set `FIREBASE_TOOLS_LIB` to its library directory. Never ask users to paste passwords or tokens into chat.
+Replace the example email with the intended Coordinator account. This tool uses the developer's Firebase CLI login. Install `firebase-tools` under ignored `work/tooling/firebase`, or set `FIREBASE_TOOLS_LIB` to its library directory. Keep administrator credentials private.
 
 The coordinator then uses **Team → Add Staff** to create Collector and Centre accounts. A separate Firebase Auth instance creates the staff account while the coordinator's session remains signed in. The coordinator's Firestore session writes the assigned staff profile. Temporary credentials are shown once; no password is stored in Firestore. Staff use the shared login screen and may reset their password through email.
 
@@ -47,10 +49,11 @@ npm --prefix test/firestore ci
 firebase emulators:exec --only firestore --project demo-wastewise "node test/firestore/rules.test.cjs"
 firebase deploy --only firestore:rules,firestore:indexes --project wastewise-3607f
 flutter build web
-flutter build apk --release
+$env:WASTEWISE_LOCAL_SIGNING = 'true'
+try { flutter build apk --release } finally { Remove-Item Env:WASTEWISE_LOCAL_SIGNING }
 ```
 
-The emulator tests use a demo project. Java 21 is required. The latest checks passed 55 Flutter tests and 31 Firestore security/workflow scenarios; deployed rules match the resident-only registration and coordinator-created staff flow.
+The emulator tests use a demo project. Java 21 is required. The latest recorded full suite passed 82 Flutter tests. The last Firestore emulator run passed 31 security/workflow scenarios. Deployed rules match the resident-only registration and coordinator-created staff flow. The APK command above produces a local test build.
 
 After adding plugins, run `flutter pub get` and rebuild. If a generated plugin registrant remains stale, use `flutter clean`, then `flutter pub get` and rebuild; do not manually edit generated registrants.
 
