@@ -39,66 +39,17 @@ A preferred date becomes confirmed when the trip and collector are saved. Staff 
 
 The app is designed for one collection operator and one recycling centre. Sample records support academic demonstrations. Actual collection and receipt outcomes depend on the responsible staff recording them.
 
-## Setup
+## Get WasteWise
 
-Prerequisites include Git, Flutter SDK, Chrome for web testing, and Android Studio with the Android SDK and Java 21 for Android builds. Access to the private repository is required.
+### Android
 
-Clone the project and install its dependencies.
+[**Download WasteWise for Android (APK)**](https://github.com/kavinduprabshwara/WasteWise/releases/download/v1.0.0-build10/WasteWise-1.0.0-build10.apk)
 
-```powershell
-git clone https://github.com/kavinduprabshwara/WasteWise.git
-cd WasteWise
-flutter doctor
-flutter pub get
-```
+Version 1.0.0+10 is a test build. Sign in to GitHub with an account that has access to this private repository, download the APK on your Android phone, and open it to install WasteWise. If prompted, allow installation from your browser. [Release details](https://github.com/kavinduprabshwara/WasteWise/releases/tag/v1.0.0-build10).
 
-Run the web application.
+### Web
 
-```powershell
-flutter run -d chrome
-```
-
-For Android development, connect a phone with USB debugging enabled, then run the app.
-
-```powershell
-flutter devices
-flutter run
-```
-
-Generated Firebase client configuration and Firestore rules are included in this repository. A developer who wants to use a separate Firebase project should follow the [Firebase setup guide](docs/FIREBASE_SETUP.md). Administrator credentials and signing keys must be kept private.
-
-### Coordinator setup
-
-Register an account and complete its profile. A trusted Firebase project administrator can assign the Coordinator role using the setup tool and the email of the intended account.
-
-```powershell
-node tools/set_coordinator.cjs coordinator.test@example.com
-```
-
-Replace the example email with the intended Coordinator account. The tool uses an authenticated Firebase CLI installation. See the [Firebase setup guide](docs/FIREBASE_SETUP.md) for the local CLI installation and permissions.
-
-### Build an Android test APK
-
-For the local debug-signed test build used during development:
-
-```powershell
-$env:WASTEWISE_LOCAL_SIGNING = 'true'
-try { flutter build apk --release } finally { Remove-Item Env:WASTEWISE_LOCAL_SIGNING }
-```
-
-The generated installer is at `build/app/outputs/flutter-apk/app-release.apk`. An existing installation signed with the same key can be updated using `adb install -r`.
-
-For a production-signed APK, configure `android/key.properties` with the private keystore and its required signing values, then run `flutter build apk --release`. See the [Android signing documentation](https://developer.android.com/studio/publish/app-signing).
-
-The source repository contains the app and setup files. Downloadable APKs can be distributed separately through GitHub Releases when a release is prepared. The current development APK is available locally. Public distribution and web hosting remain pending.
-
-### Build for the web
-
-```powershell
-flutter build web
-```
-
-The generated web application is in `build/web/`.
+WasteWise also runs in a web browser. The web build is available for development and public hosting is pending.
 
 ## Demonstration and testing
 
@@ -110,11 +61,6 @@ The generated web application is in `build/web/`.
 6. Sign in as Resident and show the Received status, collection history and receipt.
 
 The latest local verification recorded **82 passing Flutter tests**, clean static analysis and **31 previously passing Firestore security/workflow scenarios**. Android and web build **1.0.0+10** passed. The APK was installed and opened on the owner's phone on 20 December 2026. The owner subsequently reported completing manual testing. Detailed task observations and representative-user feedback can be recorded using the testing plan.
-
-```powershell
-flutter analyze
-flutter test
-```
 
 - [Testing plan and Android checklist](docs/testing/TESTING_PLAN.md)
 - [Fictitious pickup dataset](docs/testing/sample_pickups.json)
