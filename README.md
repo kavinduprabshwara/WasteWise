@@ -49,7 +49,7 @@ Version 1.0.0+10 is a test build. Sign in to GitHub with an account that has acc
 
 ### Web
 
-WasteWise also runs in a web browser. The web build is available for development and public hosting is pending.
+WasteWise runs in a web browser at [wastewise-hazel.vercel.app](https://wastewise-hazel.vercel.app). The hosted web application uses the same Firebase project and role-based workflow as the Android build.
 
 ## Demonstration and testing
 
@@ -69,6 +69,8 @@ The latest local verification recorded **82 passing Flutter tests**, clean stati
 ## Project documentation
 
 - [Submitted project proposal](docs/WasteWise_Project_Proposal2022ICTS28.pdf)
+- [WasteWise project report](docs/WasteWise_Project_Report.pdf)
+- [WasteWise project report Word version](docs/WasteWise_Project_Report.docx)
 - [Firebase configuration and setup](docs/FIREBASE_SETUP.md)
 - [Detailed development notes and checkpoints](PROJECT_CONTEXT.md)
 
