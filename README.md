@@ -45,7 +45,7 @@ The app is designed for one collection operator and one recycling centre. Sample
 
 [**Download WasteWise for Android (APK)**](https://github.com/kavinduprabshwara/WasteWise/releases/download/v1.0.0-build10/WasteWise-1.0.0-build10.apk)
 
-Version 1.0.0+10 is a test build. Sign in to GitHub with an account that has access to this private repository, download the APK on your Android phone, and open it to install WasteWise. If prompted, allow installation from your browser. [Release details](https://github.com/kavinduprabshwara/WasteWise/releases/tag/v1.0.0-build10).
+Version 1.0.0+10 is a test build. The source code and APK are publicly available — no GitHub sign-in is needed. Download the APK on your Android phone and open it to install WasteWise. If prompted, allow installation from your browser. [Release details](https://github.com/kavinduprabshwara/WasteWise/releases/tag/v1.0.0-build10).
 
 ### Web
 
