@@ -81,3 +81,18 @@ The latest local verification recorded **82 passing Flutter tests**, clean stati
 Contact: nebulabloom2k25@gmail.com
 
 © 2026 NebulaBloom
+
+
+## Demo Accounts
+
+These are test accounts for trying each role at the live app: https://wastewise-hazel.vercel.app
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Collector | collector.test@example.com | 12345678 |
+| Centre staff | centre.test@example.com | 12345678 |
+| Resident 1 | resident1.test@example.com | 12345678 |
+| Resident 2 | resident2.test@example.com | 12345678 |
+| Resident 3 | resident3.test@example.com | 12345678 |
+
+The Coordinator demo account is available from the project report / on request.
